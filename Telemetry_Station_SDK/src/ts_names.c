@@ -56,6 +56,7 @@ const char *ts_result_name(ts_result_t result)
     case TS_ERR_REJECTED:   return "TS_ERR_REJECTED";
     case TS_ERR_SUPPLY:     return "TS_ERR_SUPPLY";
     case TS_ERR_NOT_READY:  return "TS_ERR_NOT_READY";
+    case TS_ERR_UNSUPPORTED: return "TS_ERR_UNSUPPORTED";
     }
     return "TS_ERR_UNKNOWN";
 }

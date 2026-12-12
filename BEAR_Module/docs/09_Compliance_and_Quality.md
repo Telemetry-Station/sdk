@@ -4,7 +4,7 @@ BEAR Rev A is not certified or production-qualified. This page separates planned
 
 **For a deployment decision:** [contact support](11_Ordering_and_Support.md) with your countries and installation, and check the [release status](../RD_CHECKLIST.md). The tables below are plans, not certificates.
 
-Document ID: BEAR-CQ-9704 | Revision: P3 (2026-11-15) | Status: Preliminary
+Document ID: BEAR-CQ-9704 | Revision: P4 (2026-11-21) | Status: Preliminary
 
 Customers integrating a radio module need to know which approvals exist, what is inherited from the modem, and what is left to them. This document lays out the plan. Listed regions are markets under assessment, not committed approvals. Certificates are published here as they are issued.
 
@@ -57,6 +57,8 @@ The exact standards list and test scope is confirmed with the accredited test la
 | Traceability | Serial number, lot and date code, linked to the modem IMEI and test results |
 | Configuration control | Hardware revision letters. Changes recorded in the revision history. See [11](11_Ordering_and_Support.md) |
 | Non-conformance | Internal process for failure analysis and corrective action |
+
+For planning a unit test workflow, the SDK's [record consistency checker](../../Telemetry_Station_SDK/docs/ENGINEERING.md#evidence-and-production) can check a separately approved policy against recorded results and evidence hashes. Keep failed runs and retests together for review. The checker does not establish that a test was performed, approve a policy or authorize shipment; BEAR production testing and release controls remain unqualified.
 
 ## Security and data integrity
 

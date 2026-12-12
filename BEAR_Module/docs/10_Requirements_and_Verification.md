@@ -4,7 +4,7 @@ This is the evidence checklist behind product claims. Each row says what must wo
 
 **For a quick decision:** [review product readiness](../RD_CHECKLIST.md). Use the requirement IDs below when asking for evidence or reporting a failed check.
 
-Document ID: BEAR-RV-9704 | Revision: P4 (2026-11-15) | Status: Preliminary
+Document ID: BEAR-RV-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
 
 Each requirement has an ID, a verification method (**T**est, **I**nspection, **A**nalysis, **D**emonstration) and a status. **Designed (Rev A)** means the current design implements the requirement, but hardware testing is pending. Remaining open limits are marked **[Pending decision]**. Verified limits will be published in the [datasheet](../datasheet/BEAR-9704_Datasheet.md).
 
@@ -27,7 +27,7 @@ Each requirement has an ID, a verification method (**T**est, **I**nspection, **A
 | BEAR-REQ-011 | The module shall complete the boot and shutdown handshake using ENABLE and BOOTED | T | Defined |
 | BEAR-REQ-012 | The host interface shall support documented powered-off and high-impedance host conditions | T | Partially addressed: default-state resistors and buffer Ioff at V_CC = 0 V. Powered BEAR outputs can inject into an unpowered host; verify host limits or add isolation at EVT |
 | BEAR-REQ-013 | The module shall accept the published regulated DC input range | T | Designed (Rev A): 5.0 V ±5 %, ≥ 0.5 A source; verify at EVT/DVT |
-| BEAR-REQ-014 | The module shall support transmit bursts without host supply collapse | T/A | Designed (Rev A): 2.5 F bank; charger 0.36–0.44 A before resistor tolerance and overhead; burst margin requires EVT measurement |
+| BEAR-REQ-014 | The module shall support transmit bursts without host supply collapse | T/A | Designed (Rev A); burst margin requires EVT measurement |
 | BEAR-REQ-015 | Disabled-state quiescent current shall be characterized and specified | T | Rev A test limit < 5 mA; final limit **[Pending decision]** after EVT measurement |
 | BEAR-REQ-016 | The host shall qualify stored energy before asserting ENABLE; PG alone shall not authorize startup | T/A | SDK charge gate tested in host models. VCAP threshold, hysteresis and worst-case charge interval remain EVT release gates; 60 s F169 bench delay is provisional |
 
@@ -35,7 +35,7 @@ Each requirement has an ID, a verification method (**T**est, **I**nspection, **A
 
 | ID | Requirement | Method | Status |
 |---|---|---|---|
-| BEAR-REQ-020 | The RF path shall support the Iridium L-band | T | Designed (Rev A): 50 Ω microstrip to SMA; test at EVT |
+| BEAR-REQ-020 | The RF path shall support the Iridium L-band | T | Designed (Rev A): 50 Ω SMA interface; test at EVT |
 | BEAR-REQ-021 | The antenna configuration shall meet Iridium requirements | T | Maxtena M1621HCT-P-SMA reference selection; approved limits and regulatory review **[Pending decision]**; test planned |
 | BEAR-REQ-022 | RF performance shall be documented for each supported antenna configuration | T | Configuration: SMA plus Maxtena reference antenna. Test limits **[Pending decision]** |
 

@@ -2,7 +2,7 @@
 
 This page records the rules for building a reproducible firmware image and the evidence still needed before deployment. It is a reviewer’s reference, not the first setup tutorial.
 
-**Start a new integration:** [run the sample](GETTING_STARTED.md). **Review a build:** follow [Build and order contract](#build-and-order-contract), then the [physical validation procedure](../tests/hardware/README.md).
+**Start a new integration:** [run the sample](GETTING_STARTED.md). **Review a build:** use the [practical build and evidence workflow](BUILD_AND_EVIDENCE.md), then the [physical validation procedure](../tests/hardware/README.md).
 
 The SDK remains a portable C99 **host** library for BEAR, not firmware inside the
 BEAR module. The F169 example is a bench integration, not an approved production
@@ -22,6 +22,7 @@ debugger evidence, and independent production acceptance criteria.
 MT, GNSS, console and watchdog; payload size, line capacity, topic and cadence are
 validated. A zero report interval runs one checkout; a positive interval explicitly enables repeats after completion. Unknown keys, numeric booleans, invalid topics and mismatched schema
 identity fail. There is no implied customer production configuration.
+Duplicate JSON keys and non-finite numeric literals are rejected before building.
 
 ```
 python3 tools/build_f169.py --order orders/bench.json --ccs-root /path/to/ccs
@@ -40,6 +41,14 @@ of the reserved stack remain and records `stack_static` in the manifest. The
 previous bench baseline measured 384 of 512 bytes; regenerate the target manifest for the revised image before programming. This static bound excludes recursion
 (none exists) and is not a high-water measurement. The CLI never programs a target. A failing build
 cannot leave a new PASS manifest beside a stale image.
+
+For a reproducible summary, `tools/memory_budget.py` reads the build manifest
+and checks its RAM/flash accounting and static stack margin. `tools/export_f169.py`
+checks the frozen image and order against that manifest and an explicit review
+declaration, then creates a non-overwriting candidate package with a file-hash
+manifest. These checks are consistency checks, not signatures or approvals;
+the build remains a bench example. The [practical workflow](BUILD_AND_EVIDENCE.md)
+describes the commands, record fields and privacy precautions.
 
 Import `ccs/bear9704_sdk_msp430f169.projectspec` in CCS for the default bench
 configuration. GUI import/debug are NOT YET RUN. Custom CLI orders are not silently
@@ -146,11 +155,57 @@ gates. Hardware stubs
 are only syntax/register models. Never include `tests/stubs` in a target build.
 
 `tools/production_record.py` takes an independently approved policy and a unit
-record. Missing tests, limits, image verification, evidence hashes or final state
-produce HOLD. Firmware feature flags cannot remove required policy tests.
-RECORD_ACCEPTED means record consistency only, never permission to ship.
-Separate release qualification, station qualification, per-unit tests and sampled
-characterization. No actual product policy or limits are approved here.
+record. From `Telemetry_Station_SDK/`, run:
+
+```sh
+python3 tools/production_record.py POLICY.json UNIT_RECORD.json --evidence-root EVIDENCE_DIRECTORY
+```
+
+Replace the placeholders with your approved policy, record and evidence directory.
+The [policy template](../orders/production_policy.template.json) is deliberately
+unapproved and cannot authorize a record. The checker requires nonempty approval
+identifiers, a lowercase SHA-256 image identity, a nonempty plan with unique test
+IDs, unit and station identity, a matching independently verified image identity,
+PASS for each required test, and the specified final state. Numeric tests require
+both finite bounds, a unit, and a finite result within those bounds. Each required
+test must reference a readable evidence file inside the evidence directory and
+its lowercase SHA-256 hash. Invalid JSON, duplicate keys, malformed tests and
+missing or mismatched evidence result in HOLD and a nonzero exit status.
+
+For example, an approved policy might contain a numeric test in `required_tests`:
+
+```json
+{"id": "example_voltage", "minimum": 1.0, "maximum": 2.0, "unit": "V"}
+```
+
+Its unit record would include a corresponding entry in `tests`:
+
+```json
+{"id": "example_voltage", "status": "PASS", "value": 1.5, "unit": "V",
+ "evidence": "example-voltage.txt", "evidence_sha256": "REPLACE_WITH_FILE_SHA256"}
+```
+
+These are illustrative values, not BEAR limits. Replace the digest with the
+actual evidence file's lowercase SHA-256. A qualitative test omits the bounds
+and unit in the policy; it still needs a PASS result and evidence. Only tests
+listed in the policy affect the decision; extra results do not substitute for
+required tests or gate acceptance.
+
+The checker compares supplied identifiers and evidence bytes; it does not verify
+that a person approved the policy, that the image was read back from hardware,
+or that the evidence proves a measurement. `RECORD_ACCEPTED` means record
+consistency only, never permission to ship. Firmware feature flags cannot remove
+required policy tests. Keep each run and any failure, correction and retest
+evidence together; do not overwrite a failed run with a passing one. A release
+owner must review the applicable plan, complete records, configuration and
+shipping state separately. Distinguish release qualification, station
+qualification, per-unit tests and sampled characterization. No actual product
+policy or limits are approved here.
+
+`tools/package_evidence.py` copies the evidence referenced by a single run into
+a new directory and records hashes for the existing checker. It retains the
+operator's test statuses rather than deriving them from file presence. Packaging
+is not a test result; retain failed runs and subsequent retests separately.
 
 ## Rev A integration contract — 2026-11-15
 

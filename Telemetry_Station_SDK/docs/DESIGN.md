@@ -6,6 +6,10 @@ The SDK keeps your application responsive while it starts the modem, sends data 
 
 For firmware engineers who want to know how the driver works, what it guarantees, and where it deliberately does not do something. Nothing here has been measured on a BEAR Module or a microcontroller yet. Where a number comes from a computer build, it says so.
 
+The existing driver remains available directly. An optional
+[transport interface](EXTENDING.md) wraps it without replacing the BEAR
+lifecycle or host port; other modems require their own adapters and validation.
+
 ## Shape of the code
 
 ```text

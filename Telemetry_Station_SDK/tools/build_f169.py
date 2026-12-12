@@ -3,10 +3,12 @@
 import argparse, hashlib, json, os, re, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from production_record import read_json
 ROOT = Path(__file__).resolve().parents[1]
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def validate(order):
     expected = {'order_id','topic_id','receive_mt','gnss','console','watchdog','payload_max','line_capacity','report_interval_ms','schema_id'}
+    if not isinstance(order,dict): raise ValueError('Order must be a JSON object')
     if set(order) != expected: raise ValueError('Order keys differ from the documented schema')
     if not isinstance(order['order_id'],str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,47}',order['order_id']): raise ValueError('Invalid order_id')
     for k in ['receive_mt','gnss','console','watchdog']:
@@ -57,7 +59,7 @@ def portable(text,out,ccs):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--order',type=Path,default=ROOT/'orders/bench.json');p.add_argument('--ccs-root',type=Path,default=os.getenv('CCS_ROOT'));p.add_argument('--output-parent',type=Path,default=ROOT/'build');a=p.parse_args()
-    o=validate(json.loads(a.order.read_text()))
+    o=validate(read_json(a.order))
     candidates=[a.ccs_root] if a.ccs_root else [*Path.home().glob('ti/ccs*/ccs'),*Path('/Applications/ti').glob('ccs*/ccs'),*Path('C:/ti').glob('ccs*/ccs')]
     ccs=next((x.resolve() for x in candidates if x and (x/'tools/compiler').is_dir()),None)
     if not ccs: raise ValueError('Set CCS_ROOT to a CCS installation with MSP430 CGT')
@@ -93,7 +95,7 @@ def main():
     if graph.returncode: raise RuntimeError(graph.stdout)
     (out/'call_graph.xml').write_text(graph.stdout);stack=stack_worst_case(graph.stdout)
     if stack['headroom']<STACK_MARGIN: raise ValueError('Stack worst case %d B leaves %d B of %d B (need %d): %s'%(stack['worst_case'],stack['headroom'],STACK_RESERVED,STACK_MARGIN,stack['main_path']))
-    inputs=sorted(set(sources+list((ROOT/'include').glob('*.h'))+list((ROOT/'ports/msp430f169').glob('*.h'))+list((ROOT/'examples/common').rglob('*.h'))+[ROOT/'tools/build_f169.py',ROOT/'examples/common/generated/schema.json']))
+    inputs=sorted(set(sources+list((ROOT/'include').glob('*.h'))+list((ROOT/'ports/msp430f169').glob('*.h'))+list((ROOT/'examples/common').rglob('*.h'))+[ROOT/'tools/build_f169.py',ROOT/'tools/production_record.py',ROOT/'examples/common/generated/schema.json']))
     manifest={'status':'PASS','scope':'compile/link only; bench example, not production release','order':o,'order_sha256':digest(out/'order.json'),'compiler':'<CCS_ROOT>/'+compiler.relative_to(ccs).as_posix(),'compiler_sha256':digest(compiler),'linker_sha256':digest(linker),'flags':[portable(f,out,ccs) for f in flags],'memory':memory,'stack_reserved':STACK_RESERVED,'stack_static':stack,'stack_high_water':'NOT RUN','image_sha256':digest(image),'source_sha256':{str(x.relative_to(ROOT)):digest(x) for x in inputs}}
     (out/'build_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');print(json.dumps({'output':str(out),'memory':memory,'stack':{k:stack[k] for k in ('worst_case','headroom')}}))
 if __name__=='__main__':

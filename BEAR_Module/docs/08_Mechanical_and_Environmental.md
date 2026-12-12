@@ -4,7 +4,7 @@ Use this page to decide whether BEAR could fit your enclosure and operating envi
 
 **Before finalizing an enclosure:** review the dimensions below and [request the approved customer drawing and antenna constraints](11_Ordering_and_Support.md).
 
-Document ID: BEAR-ME-9704 | Revision: P3 (2026-11-15) | Status: Preliminary (Rev A design values)
+Document ID: BEAR-ME-9704 | Revision: P4 (2026-12-11) | Status: Preliminary (Rev A design values)
 
 ## Mechanical
 
@@ -12,12 +12,11 @@ Document ID: BEAR-ME-9704 | Revision: P3 (2026-11-15) | Status: Preliminary (Rev
 |---|---|
 | Form factor | Board-level module with a keyed wire-to-board host connector and an SMA antenna connector |
 | Board dimensions (L x W) | 80 × 60 mm, 5 mm corner radii, 1.6 mm thick |
-| Height | Tallest parts are C1/C2 supercapacitors standing on the top side: 20 mm body, about 22 mm above the board. Measure on EVT units |
+| Height | About 22 mm above the board; measure on EVT units |
 | Mass | Weigh EVT units and publish **[Pending decision]** |
 | Mounting | 4 × M3 holes, Ø3.2 mm, centered 4 mm from each edge (72 × 52 mm pattern), with no copper around them |
 | Host connector | J1 Molex Micro-Fit 3.0 43045-1012, 2 × 5, 3.0 mm pitch, vertical through-hole, keyed. See [03](03_Hardware_Interface.md) |
 | RF connector | J2 Amphenol 132134 SMA jack, vertical, for the Maxtena M1621HCT-P-SMA or another Iridium-compliant antenna |
-| PCB | Four-layer FR-4, 1.6 mm, ENIG, IPC-6012 Class 2. Inner layer 1 is a continuous ground plane; RF microstrip on fabricator-controlled impedance |
 | Indicators | None in Rev A. Charger status (CHG_STAT) and power-good (CHG_PG) are on test pads TP4 and TP5. LEDs are considered for Rev B **[Pending decision]** |
 | Labeling | Planned: product name, part number, serial number, IMEI and a scannable code |
 
@@ -48,7 +47,7 @@ Temperature ranges below are proposed **Target** values pending confirmation aga
 
 ## Thermal
 
-The modem and regulators dissipate most heat during transmit bursts. In Rev A the largest heat sources are the modem during bursts and the U2 linear charger while it charges an empty bank (up to 2.2 W demand, limited by its 125 °C thermal regulation). Thermal data, derating curves and airflow guidance will be measured at EVT and published with the datasheet **[Pending decision]**.
+The module dissipates heat during charging and transmit bursts. Thermal data, derating curves and airflow guidance will be measured at EVT and published with the datasheet **[Pending decision]**.
 
 ## Handling
 

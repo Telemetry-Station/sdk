@@ -4,7 +4,7 @@ The antenna is the module’s connection to the sky. Placement and enclosure can
 
 **Start here:** [choose and place the antenna](#choosing-and-placing-an-antenna) using the engineering unit’s approved test configuration. The listed reference antenna is not yet a qualified customer installation.
 
-Document ID: BEAR-RF-9704 | Revision: P3 (2026-11-15) | Status: Preliminary (Rev A design values; not RF-tested)
+Document ID: BEAR-RF-9704 | Revision: P4 (2026-12-11) | Status: Preliminary (Rev A design values; not RF-tested)
 
 ## Overview
 
@@ -23,11 +23,11 @@ Configuration part-number suffixes **[Pending decision]** will be published with
 |---|---|
 | Frequency range | 1616 to 1626.5 MHz (Iridium L-band) |
 | Polarization | Right-hand circular, as required by Iridium |
-| Impedance | 50 Ω. Rev A: 0.34 mm microstrip on a fabricator-controlled-impedance stack-up, about 8 mm long |
+| Impedance | 50 Ω |
 | Connector type | SMA jack, vertical |
 | Conducted output power (modem) | Publish permitted specifications and verify the assembled RF path at EVT **[Pending decision]** |
 | Receive sensitivity | Publish permitted specifications and verify the applicable test configuration **[Pending decision]** |
-| Reference antenna gain | 2.8 dBic peak (Maxtena data). About 2.7 dBi after the 0.14 dB board trace loss |
+| Reference antenna gain | 2.8 dBic peak (Maxtena data); assembled performance requires measurement |
 | Required antenna gain and separation (your own antenna) | Publish approved antenna limits and RF-exposure guidance after regulatory review **[Pending decision]**. Do not treat the reference antenna as an approved installation |
 
 ## Choosing and placing an antenna

@@ -13,6 +13,8 @@ waveforms. Use the actual host schematic; the default bench mapping is P1.0 ENAB
 P1.1 BOOTED, P3.6 USART1 TX to BEAR RX, P3.7 USART1 RX from BEAR TX. P3.4/P3.5
 USART0 is the checkout console (115200 8N1, on in the bench order). XT2 is 8 MHz; Timer_A is the millisecond source.
 Other GPIOs are unassigned. Pin assignments from other products do not apply here.
+Use the [build and evidence workflow](../../docs/BUILD_AND_EVIDENCE.md) to
+package a candidate and retain each test run; neither package is an approval.
 
 1. Inspect assembly, polarity, unpowered shorts and connector mating orientation.
 2. With current-limited supply, verify rail voltage, ripple and sequencing against

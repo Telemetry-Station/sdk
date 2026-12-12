@@ -4,6 +4,7 @@
 
 #include "ts_config.h"
 #include "ts_platform.h"
+#include "ts_result.h"
 #include "ts_version.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -70,19 +71,6 @@ typedef enum {
     TS_EVENT_STOPPED,      /* ENABLE and BOOTED low; VIN may now be removed. */
     TS_EVENT_ERROR         /* detail is a ts_result_t. */
 } ts_event_t;
-
-typedef enum {
-    TS_OK = 0,
-    TS_ERR_ARGUMENT = -1,
-    TS_ERR_BUSY = -2,
-    TS_ERR_CAPACITY = -3,
-    TS_ERR_IO = -4,
-    TS_ERR_PROTOCOL = -5,
-    TS_ERR_TIMEOUT = -6,
-    TS_ERR_REJECTED = -7,
-    TS_ERR_NOT_READY = -8,
-    TS_ERR_SUPPLY = -9 /* Pre-enable qualification timed out or failed. */
-} ts_result_t;
 
 /* The one information request that may be outstanding while TS_READY. */
 typedef enum {
