@@ -4,7 +4,7 @@ This is the connection contract: which wire does what, which voltages are compat
 
 **Before wiring:** [follow the integration checklist](06_Integration_Guide.md). The tables below are for checking a specific host against the preliminary Rev A interface.
 
-Document ID: BEAR-HI-9704 | Revision: P4 (2026-11-15) | Status: Preliminary (Rev A design values; verification pending at EVT)
+Document ID: BEAR-HI-9704 | Revision: P5 (2026-12-11) | Status: Preliminary (Rev A design values; verification pending at EVT)
 
 This document defines how a host system connects to the BEAR Module 9704. The signal set, directions and sequencing below are defined. Connector, pin assignment and electrical limits are Rev A design values; hardware verification is pending at EVT.
 
@@ -35,7 +35,7 @@ In Rev A, ENABLE has a 100 kΩ pull-down (modem off by default), BOOTED has a 10
 | Baud rate | 230400 (as used by the SDK reference port) |
 | Flow control | None |
 | Protocol | JSPR, the 9704's JSON-based command protocol, implemented by the SDK |
-| Logic levels | 3.3 V CMOS through SN74LVC1G125 buffers. See [Host compatibility](#host-compatibility) |
+| Logic levels | 3.3 V CMOS. See [Host compatibility](#host-compatibility) |
 
 At 230400 baud a byte arrives about every 43 microseconds. Use a receive interrupt or DMA with a buffer, not polling. Your clock source must generate this baud rate accurately. See [Integration guide](06_Integration_Guide.md).
 
@@ -90,7 +90,7 @@ sequenceDiagram
 
 - After ENABLE goes high, wait for BOOTED high before driving ENABLE low again.
 - After ENABLE goes low, wait for BOOTED low before driving ENABLE high again.
-- Never remove VIN before BOOTED has gone low, unless the supply is lost unexpectedly. The module's 2.5 F energy-storage bank is intended to help in that case; ride-through performance has not been measured. See [04 Power management](04_Power_Management.md).
+- Never remove VIN before BOOTED has gone low, unless the supply is lost unexpectedly. Ride-through performance has not been measured. See [04 Power management](04_Power_Management.md).
 
 The Iridium 9704 modem requires this handshake. Interrupting a boot or shutdown can damage it.
 
@@ -107,7 +107,7 @@ The SDK uses a generous default boot timeout (30 s). It is configurable with `TS
 
 ## Host compatibility
 
-The interface is designed for 3.3 V class microcontrollers. Every host signal passes through an SN74LVC1G125 buffer powered from the module's 3.3 V I/O rail.
+The interface is designed for 3.3 V class microcontrollers. The host interface is powered from the module's 3.3 V I/O rail.
 
 | Parameter | Value |
 |---|---|

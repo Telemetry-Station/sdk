@@ -28,7 +28,8 @@ endif()
 add_library(telemetry_station_sdk STATIC
     src/ts_bear9704.c src/ts_cmd.c src/ts_setup.c src/ts_mo.c src/ts_mt.c
     src/ts_jspr.c src/ts_crc.c src/ts_base64.c src/ts_activation.c
-    src/ts_names.c src/ts_gnss.c)
+    src/ts_names.c src/ts_gnss.c
+    adapters/ts_transport_bear9704.c adapters/ts_future_modems.c)
 target_include_directories(telemetry_station_sdk PUBLIC include PRIVATE src)
 
 if(TS_ENABLE_MT)
@@ -86,6 +87,10 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(test_sdk ts_sim_modem telemetry_station_sdk)
     target_include_directories(test_sdk PRIVATE src)
     add_test(NAME sdk COMMAND test_sdk)
+
+    add_executable(test_transport tests/test_transport.c)
+    target_link_libraries(test_transport ts_sim_modem telemetry_station_sdk)
+    add_test(NAME transport COMMAND test_transport)
 
     add_executable(test_faults tests/test_faults.c)
     target_link_libraries(test_faults ts_sim_modem telemetry_station_sdk)
@@ -200,6 +205,7 @@ if(NOT CMAKE_CROSSCOMPILING)
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_config.py ${CMAKE_C_COMPILER})
         endif()
         add_test(NAME configuration_and_release_records COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tools.py)
+        add_test(NAME review_packages COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_review_tools.py)
     endif()
     find_program(TS_NODE node)
     if(TS_NODE)

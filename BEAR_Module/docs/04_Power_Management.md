@@ -1,83 +1,50 @@
 # 04 Power Management
 
-BEAR stores energy so a small supply can support brief transmit bursts. That storage must charge before startup, and it can remain energized after the input supply is removed. The current design still needs a host that qualifies charging and follows the shutdown procedure.
+BEAR includes power conditioning and stored energy for modem transmit bursts.
+The host must qualify stored energy before startup and follow the shutdown
+handshake. Stored energy may remain after VIN is removed.
 
-**Your next decision:** check the regulated source and startup assumptions under [What it means for your design](#what-it-means-for-your-design), then follow the [connection guide](06_Integration_Guide.md).
-
-Document ID: BEAR-PM-9704 | Revision: P4 (2026-11-15) | Status: Preliminary (Rev A design values; measurement pending at EVT)
+Document ID: BEAR-PM-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
 
 ## What power management means
 
-A satellite modem is a demanding electrical load. Most of the time it draws little. When it transmits, it draws short bursts of much higher current. A supply sized only for a typical microcontroller can sag during a burst. The modem or the microcontroller can then reset, and messages fail in ways that are hard to diagnose.
-
-The module reduces the supply design work, but source sizing and stored-energy qualification still require validation. In the BEAR Module, power management means four jobs:
-
-| Job | What it does for you |
-|---|---|
-| **Protect** | Guards the input against reversed connections, over-voltage and transients from cables and batteries |
-| **Regulate** | Converts your supply into the exact voltages the modem needs |
-| **Store energy** | Holds energy locally so transmit bursts do not collapse your supply or require an oversized source |
-| **Sequence** | Provides the ENABLE/BOOTED interface; the host and SDK perform the required startup and shutdown order |
-
-## Power architecture
-
-This is the Rev A design summary. Measured customer specifications will be published in the
-[datasheet](../datasheet/BEAR-9704_Datasheet.md) after EVT.
-
-```mermaid
-flowchart LR
-    VIN["VIN 5 V"] --> PROT["Input protection<br/>Q1 reverse P-FET, D1 6.0 V TVS"]
-    PROT --> CHG["Charge control<br/>U2 BQ25173, 0.40 A"]
-    CHG --> STORE["Energy storage<br/>C1 + C2, 2.5 F at 4.18 V"]
-    STORE --> MODEM["Iridium 9704<br/>V_BAT_MAIN / V_BAT_PA"]
-    STORE --> LDO["U8 TLV75533<br/>3.3 V I/O rail"]
-    LDO --> MODEM
-    LDO --> LOGIC["Host buffers<br/>U3-U7 SN74LVC1G125"]
-    EN[ENABLE] --> LOGIC --> MODEM
-    MODEM -->|boot status| LOGIC --> BOOTED[BOOTED]
-```
-
-| Block | Function | Rev A implementation |
-|---|---|---|
-| Input protection | Reverse-polarity and transient protection | Q1 DMP3099L high-side P-FET (reverse polarity: no current flows); D1 SMAJ6.0A TVS (V_RWM 6.0 V, clamps transients); U2 over-voltage protection to 18 V |
-| Current limiting and charge control | Limits inrush and source current | U2 BQ25173 supercapacitor charger. Charge current 0.36 / 0.40 / 0.44 A (min / typ / max), set by a 750 Ω R_ISET. This also limits inrush |
-| Energy storage | Supplies transmit-burst current | Two 5 F / 2.7 V supercapacitors in series (2.5 F), charged to 4.18 V (4.14 to 4.23 V), with balancing resistors. Usable energy and burst margin require EVT measurement and confirmation against permitted modem limits **[Pending decision]** |
-| Regulation | Produces modem and interface rails | The modem supply runs directly from the bank. U8 TLV75533 LDO makes the 3.3 V I/O and buffer rail. Modem supply limits are not published here pending publication clearance |
-| Sequencing and supervision | Applies the ENABLE and BOOTED handshake | ENABLE is buffered to the modem with a 100 kΩ pull-down (off by default). No hardware supervisor in Rev A: the host qualifies stored energy before ENABLE |
+The module conditions its input power and stores energy for transmit bursts.
+The host remains responsible for the readiness and sequencing rules below.
 
 ## What it means for your design
 
-- **Source sizing.** Use a regulated 5.0 V ±5 % (4.75 to 5.25 V) source rated for at least 0.5 A. The charger design range is 0.36–0.44 A, before resistor tolerance and quiescent current; verify total input current at EVT. The bank supplies bursts. R_ISET = 1.5 kΩ gives 0.18–0.22 A before tolerances and overhead, so it does not establish compatibility with a 0.2 A source; source capability and sustained-load recovery require requalification.
-- **Charge qualification.** Component tolerance increases the calculated charge interval to about 38 s before thermal regulation and system load. There is no measured worst-case charge time. The F169 bench port waits 60 s from initialization, with VIN already valid and continuously applied. This is a provisional engineering policy, not a production guarantee. Verify stored-energy readiness using the engineering unit’s supplied test procedure before running it; a production port must use a validated delay or voltage/status qualification with margin and hysteresis. After VIN loss, requalify the bank; do not infer its charge from elapsed MCU uptime.
-- **Status signals.** TP5 CHG_PG indicates valid charger input, not a charged bank. TP4 CHG_STAT indicates the charge threshold and also blinks on faults; it requires fault and startup qualification. Neither is on J1. See [TI BQ25173 datasheet](https://www.ti.com/lit/ds/symlink/bq25173.pdf). Rev A has no energy-ready signal on J1; pin 10 remains NC.
-- **Host power loss.** Module outputs can remain driven while the energy bank is charged. Ioff applies when the buffers' own V_CC is zero, not when the host loses power. Verify the host's powered-off input limits or add isolation. Removing VIN does not immediately discharge the bank. See [TI SN74LVC1G125 datasheet](https://www.ti.com/lit/ds/symlink/sn74lvc1g125.pdf).
-- **Brown-out ride-through (target).** Energy storage is intended to support a clean shutdown after VIN is lost. Hold-up energy, duration and shutdown performance require EVT measurement **[Pending decision]**; do not assume guaranteed ride-through. The charger is designed to block reverse current.
-- **Supply options.** Regulated DC only. Above 6 V the TVS conducts; reversed polarity is blocked.
+- Supply regulated **5.0 V ±5% (4.75–5.25 V)**, with at least **0.5 A**
+  source capability. These are preliminary design values; total input current
+  and burst margin require engineering validation.
+- Keep ENABLE low until VIN and stored energy are qualified. The Rev A host
+  connector does not expose a qualified energy-ready output. Charger input
+  power-good alone is not evidence that stored energy is ready.
+- The F169 engineering port assumes VIN is continuously valid from
+  initialization and uses a provisional 60-second wait. This is **not a
+  validated worst-case startup limit**. Qualify stored energy using the
+  engineering unit's supplied procedure before enabling it. A production
+  integration needs measured limits and margin or qualified monitoring.
+  Requalify after loss or interruption of VIN.
+- Module outputs may remain driven with VIN removed or the host unpowered.
+  Verify the host's powered-off input limits or add suitable isolation.
+- Do not remove VIN while BOOTED is high. After requesting shutdown, wait for
+  `TS_EVENT_STOPPED`, which confirms ENABLE and BOOTED low, not that stored
+  energy is discharged. A boot timeout does not authorize interrupting boot;
+  follow the [fault-hold procedure](../../Telemetry_Station_SDK/docs/DESIGN.md#state-machine).
+- Brownout ride-through, current in each operating state, usable energy, and
+  shutdown performance remain unmeasured. Do not rely on ride-through.
 
-## Power budget worksheet
+## Source and operating considerations
 
-Iridium does not publish the 9704's supply current, so module currents are measured at EVT through the Rev A 10 mΩ sense resistor. Until then, use the design envelope below.
+The recommended source range is not permission to exceed absolute ratings.
+Reverse-polarity and transient protections do not eliminate the need for
+appropriate supply protection. Confirm the preliminary ratings in the
+[datasheet](../datasheet/BEAR-9704_Datasheet.md) and do not assume an
+unqualified lower-current source is sufficient.
 
-| State | Module current | Duration | Per message |
-|---|---|---|---|
-| Off (ENABLE low, bank full) | Characterize at EVT; Rev A test limit < 5 mA | Most of the time | |
-| Boot | Characterize at EVT | t_BOOT | |
-| Idle, registered | Characterize at EVT; design assumption < 0.15 A | Until sent | |
-| Transmit burst | From the bank: 2.0 A design envelope, not a modem specification. Burst timing and average current require EVT measurement **[Pending decision]**. Charger 0.36–0.44 A before resistor tolerance and overhead; verify total VIN current | Per message | |
-| Shutdown | Characterize at EVT | t_DOWN | |
+The SDK can start the module before a report and shut it down after a confirmed
+send. Power use and delivery time depend on installation, coverage and actual
+measurements; no battery-life guarantee is established.
 
-Energy per message depends on how long the modem needs to find a satellite. Sky view and antenna quality matter. See [05 Antenna and RF](05_Antenna_and_RF.md).
-
-**Duty cycling.** For battery systems, evaluate energy use by keeping the module off between reports, starting it just before a send, and shutting it down after delivery is confirmed. The SDK supports this with `ts_bear_start()` and `ts_bear_shutdown()`.
-
-## Operational recommendations
-
-| Recommendation | Reason |
-|---|---|
-| Keep wiring between your supply and VIN short and heavy | Voltage drop during burst charging |
-| Place the module near its source and keep its antenna cable short | Reduces losses and noise |
-| Do not remove VIN while BOOTED is high | Allow a clean shutdown |
-| Keep ENABLE low during your own power-up | Avoids starting the modem before your supply is stable |
-| Use the SDK's `TS_EVENT_STOPPED` before cutting power | It confirms the shutdown handshake finished |
-
-**Next:** [validate power and sequencing](../../Telemetry_Station_SDK/tests/hardware/README.md) on the actual unit before relying on a startup delay.
+**Next:** [validate power and sequencing](../../Telemetry_Station_SDK/tests/hardware/README.md)
+on the actual engineering unit before relying on any startup delay.

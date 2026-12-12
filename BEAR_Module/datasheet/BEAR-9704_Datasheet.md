@@ -6,7 +6,7 @@ Use this reference to check power, pins, dimensions and timing for BEAR Module 9
 
 **New to the product?** Read the [product brief](../docs/01_Product_Brief.md). **Connecting hardware?** Follow the [integration checklist](../docs/06_Integration_Guide.md), then use these tables to verify compatibility.
 
-Document ID: BEAR-DS-9704 | Revision: P4 (2026-11-15) | Status: Preliminary (Rev A design values; not yet measured)
+Document ID: BEAR-DS-9704 | Revision: P5 (2026-12-11) | Status: Preliminary (Rev A design values; not yet measured)
 
 Preliminary information. Specifications may change. Values below are the Rev A design values, not measured or released specifications. Items that can only be established by measurement are marked **Characterize at EVT**. Remaining open items, including vendor limits awaiting publication clearance, are marked **[Pending decision]**.
 
@@ -16,7 +16,7 @@ The BEAR Module 9704 is designed as a host-independent satellite communications 
 
 - Iridium 9704 satellite modem for IoT messaging
 - Power circuitry with boot and shutdown sequenced by the host/SDK
-- 2.5 F supercapacitor energy storage for transmit bursts, with a 5 V / ≥0.5 A source design requirement; burst margin remains unmeasured
+- Energy storage for transmit bursts, with a 5 V / ≥0.5 A source design requirement; burst margin remains unmeasured
 - UART interface, 230400 baud 8N1
 - ENABLE and BOOTED handshake signals
 - SMA antenna connector (50 Ω); Maxtena M1621HCT-P-SMA reference antenna
@@ -70,16 +70,16 @@ RF connector J2: Amphenol 132134 SMA jack, vertical. See [03 Hardware interface]
 
 | Parameter | Min | Typ | Max | Basis |
 |---|---|---|---|---|
-| Absolute maximum supply voltage | −20 V (reverse) | | 6.0 V continuous | Q1 DMP3099L V_GS ±20 V; D1 SMAJ6.0A V_RWM 6.0 V (conducts from 6.67 V) |
+| Absolute maximum supply voltage | −20 V (reverse) | | 6.0 V continuous | Preliminary design rating; not an operating range |
 | Recommended supply voltage (VIN) | 4.75 V | 5.0 V | 5.25 V | Rev A power design |
-| Supply source capability | 0.5 A | | | Charger I_CHG 0.36 / 0.40 / 0.44 A before resistor tolerance and quiescent current; validate total input current at EVT |
-| Host input V_IH (ENABLE, RXD) | 2.0 V | | 5.5 V | SN74LVC1G125 at V_CC 3.0–3.6 V |
-| Host input V_IL (ENABLE, RXD) | 0 V | | 0.8 V | SN74LVC1G125 |
-| Host output V_OH (BOOTED, TXD, TX_ACTIVE) | 2.4 V at −16 mA | 3.3 V | | SN74LVC1G125 at V_CC 3.0 V |
-| Host output V_OL | | | 0.55 V at 24 mA | SN74LVC1G125 |
+| Supply source capability | 0.5 A | | | Validate total input current at EVT |
+| Host input V_IH (ENABLE, RXD) | 2.0 V | | 5.5 V | Preliminary Rev A design value |
+| Host input V_IL (ENABLE, RXD) | 0 V | | 0.8 V | Preliminary Rev A design value |
+| Host output V_OH (BOOTED, TXD, TX_ACTIVE) | 2.4 V at −16 mA | 3.3 V | | Preliminary Rev A design value |
+| Host output V_OL | | | 0.55 V at 24 mA | Preliminary Rev A design value |
 | Unpowered behavior | | | ±10 µA | I_off at buffer V_CC = 0 V only; powered module outputs may back-power an unpowered host |
 | Current, disabled (ENABLE low, bank full) | | | | Characterize at EVT; Rev A test limit < 5 mA |
-| Current, transmit | | | Characterize at EVT | Charger design range 0.36–0.44 A before resistor tolerance and overhead; the bank supplies bursts. Modem burst current is not published by Iridium; Rev A design envelope 2.0 A from the bank. Characterize at EVT |
+| Current, transmit | | | Characterize at EVT | Total input current and stored-energy margin require measurement |
 | Operating temperature | −40 °C target | | +85 °C target | Confirm component limits and verify at DVT **[Pending decision]** |
 
 ## Timing
@@ -98,7 +98,7 @@ Wait for BOOTED high before using the UART and for TS_EVENT_STOPPED (ENABLE and 
 | Parameter | Value |
 |---|---|
 | Frequency | Iridium L-band, 1616 to 1626.5 MHz |
-| Antenna impedance | 50 Ω; 0.34 mm microstrip on fabricator-controlled impedance |
+| Antenna impedance | 50 Ω |
 | Antenna | Maxtena M1621HCT-P-SMA (2.8 dBic) reference selection; approved gain limits and installation conditions **[Pending decision]** |
 | Conducted transmit power (modem) | Publish permitted specifications and verify at EVT **[Pending decision]** |
 | Dimensions | 80 × 60 × 1.6 mm PCB, R5 corners; 4 × M3 holes (Ø3.2 mm) on a 72 × 52 mm pattern |

@@ -13,6 +13,7 @@
     <file action="copy" path="../include/ts_config.h" targetDirectory="include" />
     <file action="copy" path="../include/ts_gnss.h" targetDirectory="include" />
     <file action="copy" path="../include/ts_platform.h" targetDirectory="include" />
+    <file action="copy" path="../include/ts_result.h" targetDirectory="include" />
     <file action="copy" path="../include/ts_version.h" targetDirectory="include" />
     <file action="copy" path="../ports/msp430f169/ts_f169_console.c" targetDirectory="ports/msp430f169" />
     <file action="copy" path="../ports/msp430f169/ts_f169_console.h" targetDirectory="ports/msp430f169" />

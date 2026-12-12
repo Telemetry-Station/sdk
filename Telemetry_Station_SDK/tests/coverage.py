@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Line and branch coverage for the SDK core, the BEAR checkout and the MSP430F169 port/firmware.
+"""Line and branch coverage for the SDK core, adapters, checkout and MSP430F169 port/firmware.
 
 Two configurations are built (IMEI requested by the driver at READY, and by the application) and
 every object is run through gcov. Counts are merged per source path, so files compiled into several
@@ -9,7 +9,7 @@ Never delete caller directories or hide zero-hit files."""
 import argparse,json,os,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-SOURCES=sorted(str(x.relative_to(ROOT)) for x in (ROOT/'src').glob('*.c'))+['examples/common/bear_checkout.c','examples/msp430f169/main.c','ports/msp430f169/ts_f169_console.c','ports/msp430f169/ts_f169_port.c']
+SOURCES=sorted(str(x.relative_to(ROOT)) for folder in ('src','adapters') for x in (ROOT/folder).glob('*.c'))+['examples/common/bear_checkout.c','examples/msp430f169/main.c','ports/msp430f169/ts_f169_console.c','ports/msp430f169/ts_f169_port.c']
 p=argparse.ArgumentParser();p.add_argument('--minimum',type=float,default=float(os.getenv('TS_COVERAGE_MIN','100')));p.add_argument('--branch-minimum',type=float,default=float(os.getenv('TS_BRANCH_COVERAGE_MIN','100')));p.add_argument('cmake_args',nargs='*');a=p.parse_args()
 if not (0<=a.minimum<=100 and 0<=a.branch_minimum<=100): sys.exit('minimums must be 0..100')
 waivers=json.loads((ROOT/'tests/branch_waivers.json').read_text())
@@ -60,7 +60,7 @@ try:
         rows.append({'source':src,'lines':len(lines),'hit':len(lines)-len(missed),'percent':100*(len(lines)-len(missed))/len(lines),'missed':missed,
                      'branches':len(counted),'taken':taken,'branch_percent':100*taken/len(counted) if counted else 100.0,'untaken_lines':open_branches,'waived_lines':sorted(waived),'stale_waivers':stale})
     ok=all(r['percent']>=a.minimum and r['branch_percent']>=a.branch_minimum and not r['stale_waivers'] for r in rows)
-    result={'scope':'host line+branch coverage, GNSS+MT enabled, IMEI-on-ready on and off; core, checkout, F169 port, console and firmware main; excludes generated codec','minimum':a.minimum,'branch_minimum':a.branch_minimum,'files':rows,'status':'PASS' if ok else 'FAIL'}
+    result={'scope':'host line+branch coverage, GNSS+MT enabled, IMEI-on-ready on and off; core, adapters, checkout, F169 port, console and firmware main; excludes generated codec','minimum':a.minimum,'branch_minimum':a.branch_minimum,'files':rows,'status':'PASS' if ok else 'FAIL'}
     (out/'coverage.json').write_text(json.dumps(result,indent=2)+'\n');print(out)
     for r in rows: print('%-6s %-38s lines %5.1f%% (%d)  branches %5.1f%% (%d)%s%s'%('PASS' if r['percent']>=a.minimum and r['branch_percent']>=a.branch_minimum and not r['stale_waivers'] else 'FAIL',r['source'],r['percent'],r['lines'],r['branch_percent'],r['branches'],'  missed '+str(r['missed']) if r['missed'] else '','  untaken '+str(r['untaken_lines'])+(' stale '+str(r['stale_waivers']) if r['stale_waivers'] else '') if r['untaken_lines'] or r['stale_waivers'] else ''))
     print('COVERAGE',result['status']);sys.exit(result['status']!='PASS')

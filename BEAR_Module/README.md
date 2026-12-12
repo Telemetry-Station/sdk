@@ -34,7 +34,7 @@ The intended kit experience is **connect → load the sample → activate → se
 | What has been verified? | [Requirements and verification](docs/10_Requirements_and_Verification.md) | Required evidence, not just design intent |
 | Is it approved for deployment? | [Compliance and quality](docs/09_Compliance_and_Quality.md) | Approval status and release work |
 
-Detailed connection rules are in the [hardware interface](docs/03_Hardware_Interface.md). Public component and layout summaries are indexed under [hardware](hardware/README.md). Unfamiliar terms are in the [glossary](GLOSSARY.md).
+Detailed connection rules are in the [hardware interface](docs/03_Hardware_Interface.md). Customer integration references are indexed under [hardware](hardware/README.md). Unfamiliar terms are in the [glossary](GLOSSARY.md).
 
 ## Reading specification status
 

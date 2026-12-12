@@ -7,9 +7,8 @@ Use these summaries to understand how the module connects, fits and will be test
 | Reference | What it answers | Status |
 |---|---|---|
 | [Signal list](interfaces/bear-9704_signals.csv) | Which connector pin carries each signal? | Preliminary Rev A design values |
-| [Component summary](bom/BEAR-9704_BOM.csv) | Which major components perform each function? | Public summary; not a complete assembly BOM |
-| [Circuit overview](schematics/README.md) | How do power and communication blocks connect? | Public functional summary |
-| [Board layout summary](pcb/README.md) | How is the module physically organized? | Preliminary Rev A design |
+| [Circuit overview](schematics/README.md) | What functions does the module provide? | Public functional summary |
+| [Board layout summary](pcb/README.md) | What enclosure information is available? | Preliminary integration information |
 | [Mechanical summary](mechanical/README.md) | What space and mounting does it need? | Approved customer drawings/model pending |
 | [Production plan](manufacturing/README.md) | How will finished modules be checked? | Planned process, not qualified production |
 

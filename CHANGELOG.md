@@ -8,6 +8,18 @@ Telemetry Station SDK follows [semantic versioning](https://semver.org). Before 
 
 ## Unreleased
 
+### Transport interfaces and publication boundary
+- Added an optional transport interface and BEAR 9704 adapter while retaining the existing driver and MSP430F169 firmware APIs.
+- Added explicitly unsupported 9602, 9603 and proposed 9604/LTE-M scaffolding and integration outlines; no new modem or network is validated.
+- Narrowed current BEAR hardware documentation to customer integration and safety information. Earlier public versions and the separate board repository remain outside this change.
+
+### Production record consistency
+- Hardened the optional record checker to hold malformed or duplicate test plans and results, invalid approval metadata, and ambiguous JSON rather than accepting them or failing without a decision.
+- Documented evidence retention, checker limitations and the separate human release decision. No BEAR production policy or hardware qualification is implied.
+- Added non-overwriting F169 review-candidate packaging, a memory-budget summary, and per-run evidence packaging. These check supplied records and hashes; they do not approve firmware or prove hardware tests occurred.
+- Added host regression tests and a practical build-and-evidence workflow. Sample orders remain bench examples; names are not treated as production approval.
+- Reject duplicate keys and non-finite JSON literals in F169 order files before building.
+
 ### Customer documentation
 - Focused product guides on available integration resources and consistent Telemetry Station branding.
 - Clarified publication checks for contributions, examples and hardware deliverables.

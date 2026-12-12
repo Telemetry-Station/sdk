@@ -6,9 +6,9 @@ This checklist defines when BEAR can be called ready. Checked boxes describe com
 
 **Buying decision:** start with [the evaluation guide](../docs/EVALUATION.md). **Setup quality:** use the [beginner acceptance criteria](#beginner-setup-acceptance-criteria) below.
 
-Document ID: BEAR-RD-9704 | Revision: P4 (2026-11-15) | Status: Preliminary
+Document ID: BEAR-RD-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
 
-Updated: 2026-11-15 | Current stage: **G1 - Design** (Rev A design review required)
+Updated: 2026-12-11 | Current stage: **G1 - Design** (Rev A design review required)
 
 ## Availability
 
@@ -40,12 +40,12 @@ See the [roadmap](ROADMAP.md) for milestone details and the [requirements and ve
 - [x] Input protection, regulation, burst-energy storage, and sequencing functions described in [power management](docs/04_Power_Management.md). Rev A component design is complete; measured performance is pending EVT.
 - [x] [Preliminary datasheet](datasheet/BEAR-9704_Datasheet.md) and [requirements with verification methods](docs/10_Requirements_and_Verification.md) available.
 - [x] Portable C99 alpha [SDK](../Telemetry_Station_SDK/README.md), simulated-modem tests, and first MSP430F169 reference port available. Validation on BEAR hardware is pending.
-- [x] [Key-component BOM](hardware/bom/BEAR-9704_BOM.csv), [signal list](hardware/interfaces/bear-9704_signals.csv) and [manufacturing overview](hardware/manufacturing/README.md) available.
+- [x] [Signal list](hardware/interfaces/bear-9704_signals.csv) and [manufacturing overview](hardware/manufacturing/README.md) available.
 - [ ] Launch configurations, supported regions, and evaluation-kit contents finalized.
 
 ## Detailed design
 
-- [x] Input-voltage range (5.0 V ±5 %), source requirement (≥ 0.5 A), burst-energy storage (2.5 F supercapacitor bank), and protection (P-FET reverse polarity, 6.0 V TVS, 18 V charger OVP) specified in [power management](docs/04_Power_Management.md).
+- [x] Preliminary input-voltage range (5.0 V ±5 %) and source requirement (≥ 0.5 A) specified in [power management](docs/04_Power_Management.md); burst margin requires validation.
 - [x] Host connector (Molex Micro-Fit 3.0 43045-1012), mating parts, pin assignments, 3.3 V logic thresholds, absolute ratings, and unpowered-host behavior specified in the [hardware interface](docs/03_Hardware_Interface.md).
 - [x] Antenna/RF configuration (SMA, 50 Ω; Maxtena M1621HCT-P-SMA reference antenna), connection requirements, and integration constraints specified in [antenna and RF](docs/05_Antenna_and_RF.md).
 - [x] Dimensions (80 × 60 mm), mounting (4 × M3), and connector positions specified in [mechanical and environmental](docs/08_Mechanical_and_Environmental.md). Environmental limits require DVT validation; approved customer mechanical drawings remain pending.
@@ -53,6 +53,13 @@ See the [roadmap](ROADMAP.md) for milestone details and the [requirements and ve
 - [x] Preliminary datasheet available with Rev A design values.
 - [ ] Rev A design review closed, including confirmation of the modem land pattern.
 - [ ] Modem supply current and t_BOOT / t_DOWN / t_UART timing measured; Iridium does not publish them.
+
+## SDK and engineering reference
+
+- [x] Optional transport interface and BEAR 9704 adapter implemented; the existing MSP430F169 firmware and native driver remain available. Host tests cover the adapter and a synthetic alternative; see [integration outlines](../Telemetry_Station_SDK/docs/EXTENDING.md).
+- [x] Future 9602, 9603, and proposed 9604/LTE-M integration scaffolding returns unsupported rather than claiming a working driver. Model and capability validation remain outstanding.
+- [x] Computer-only first-reading simulation and local sample decoder available; no live service or hardware validation is implied.
+- [x] Build-candidate, memory-budget, and evidence-record review workflow documented and host-tested. These tools do not establish production approval or prove physical measurements; see [build and evidence review](../Telemetry_Station_SDK/docs/BUILD_AND_EVIDENCE.md).
 
 ## Engineering validation (EVT)
 
@@ -115,6 +122,7 @@ These are proposed release gates, not claims about the current engineering proto
 
 | Date | Revision | Summary |
 |---|---|---|
+| 2026-12-11 | P5 | Record completed SDK and engineering-reference work and narrow public hardware details; physical validation and release gates remain open |
 | 2026-11-15 | P4 | Clarify readiness and first-use path; single-checkout firmware and local decoder available; full kit and live validation remain pending |
 | 2026-11-07 | P3 | Rev A KiCad design complete (design review required). Detailed-design inputs filled from Rev A; Altium replaced by KiCad. |
 | 2026-11-03 | P2 | Progress update: design in progress, SDK bench checkout available; no production gate advanced. |

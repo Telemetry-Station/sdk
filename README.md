@@ -44,6 +44,10 @@ The SDK handles modem communication and sequencing. Your integration supplies co
 
 **Available now:** alpha SDK (0.2), computer simulation, sample decoder, public integration documentation and an MSP430F169 engineering reference port.
 
+The SDK also provides an optional [transport abstraction and future integration
+outline](Telemetry_Station_SDK/docs/EXTENDING.md). The 9602, 9603 and proposed
+9604/LTE-M paths are not implemented or validated.
+
 **Still required for effortless hardware setup:** a complete validated kit, ready-to-load packages for named development boards, guided activation and destination setup, and first-time-user testing. Arduino, ESP32 and STM32 BEAR adapters are not included. The separate [Arduino example](Iridium_Development_Kit_9704/README.md) uses third-party Iridium LaunchPad hardware.
 
 BEAR hardware is in design review. Physical validation, certification and production readiness remain pending. **April 1, 2027 is a tentative sales target, not a confirmed date.** See the [release checklist](BEAR_Module/RD_CHECKLIST.md) before planning a deployment.

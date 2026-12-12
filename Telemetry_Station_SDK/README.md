@@ -6,9 +6,16 @@ This SDK is the software that lets your device send and receive messages through
 
 For developers: the core is portable C99, uses no dynamic memory, and runs through platform callbacks supplied by your MCU adapter.
 
+The optional [transport interface](docs/EXTENDING.md) separates application
+messaging from modem-specific setup. Its BEAR 9704 adapter uses the existing
+driver; the MSP430F169 firmware and native driver API remain supported.
+9602, 9603 and the proposed 9604/LTE-M path are placeholders only: no driver,
+network compatibility or hardware validation is claimed.
+
 > **Status: alpha (version 0.2).** The driver has a complete test suite on a computer. Validation on the BEAR Module 9704 and the MSP430F169 reference port is next on the [roadmap](../BEAR_Module/ROADMAP.md). As with any new peripheral, plan bench time for your own board. Contact [telemetrystation.com/contact](https://telemetrystation.com/contact) for questions.
 
 Firmware reviewers: see the [design notes](docs/DESIGN.md).
+For a target build and test-record handoff, use the [build and evidence review workflow](docs/BUILD_AND_EVIDENCE.md).
 
 For BEAR hardware status, SDK hardware validation, and target availability, see the [BEAR Module R&D and release checklist](../BEAR_Module/RD_CHECKLIST.md).
 
