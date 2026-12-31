@@ -534,7 +534,7 @@ static void build_row(bear_checkout_t *ck, uint8_t id, uint32_t now)
     put_padded(ck, labels[id], BC_LABEL_WIDTH);
     if (ck->status[id] == BC_RUN) {
         if (id == BC_BOOT && ts_bear_state(ck->bear) == TS_CHARGING) {
-            put(ck, "charging power reserve; keep power connected");
+            put(ck, "waiting for qualified supply; ENABLE held low");
             end_line(ck);
             return;
         }

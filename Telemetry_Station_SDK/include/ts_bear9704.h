@@ -111,6 +111,9 @@ struct ts_bear9704 {
     uint16_t tx_pos;
     uint16_t rx_len;
     bool rx_discard;
+    bool down_wait;
+    bool down_io_reported;
+    bool down_timeout_reported;
     char tx[TS_LINE_CAP];
     char rx[TS_LINE_CAP];
     uint8_t mo[TS_MAX_PAYLOAD + 2u]; /* Payload followed by its CRC16. */
@@ -142,7 +145,8 @@ bool ts_bear_is_ready(const ts_bear9704_t *ctx);
 /* True when a valid send can be accepted now. Still check ts_bear_send's result. */
 bool ts_bear_can_send(const ts_bear9704_t *ctx);
 
-/* Restart from OFF/FAULT also requires BOOTED low. FAULT_HOLD forbids
+/* Restart from OFF/FAULT also requires BOOTED low and completion of any
+ * pending shutdown poll. FAULT_HOLD forbids
  * restart: keep polling for a late BOOTED rise, or use a separately reviewed
  * hardware recovery procedure. No state alone proves the supply is off. */
 ts_state_t ts_bear_state(const ts_bear9704_t *ctx);

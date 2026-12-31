@@ -85,7 +85,7 @@ Protocol waits are bounded. `TS_FAULT_HOLD` intentionally waits indefinitely wit
 |---|---|---|
 | Supply qualification | `TS_CHARGE_TIMEOUT_MS` (120 s) | `TS_FAULT`, ENABLE stays low, `TS_ERR_SUPPLY`; no STOPPED event |
 | BOOTED to go high | `TS_BOOT_TIMEOUT_MS` (30 s) | `TS_FAULT_HOLD`, ENABLE held, error; wait for late boot |
-| BOOTED to go low | `TS_SHUTDOWN_TIMEOUT_MS` (30 s) | `TS_FAULT`; never emit STOPPED unless BOOTED falls |
+| BOOTED to go low | `TS_SHUTDOWN_TIMEOUT_MS` (30 s) | `TS_FAULT`; keep UART enabled and polling until BOOTED falls, block restart, and never emit STOPPED |
 | A reply during start-up or shutdown | `TS_CMD_TIMEOUT_MS` (5 s) | Power down, fault |
 | A reply to a signal or IMEI request | `TS_CMD_TIMEOUT_MS` | `TS_EVENT_ERROR` (`TS_ERR_TIMEOUT`). The driver stays ready |
 | A message to finish | `TS_MO_TIMEOUT_MS` (10 min) | `TS_EVENT_MO_FAILED` (`TS_ERR_TIMEOUT`). The outcome is unknown |

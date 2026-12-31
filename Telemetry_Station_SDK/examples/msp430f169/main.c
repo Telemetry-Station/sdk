@@ -45,6 +45,12 @@
 #define TS_STRINGIFY_(x) #x
 #define TS_STRINGIFY(x) TS_STRINGIFY_(x)
 
+/* Define to the name of the qualified supply callback in a board-specific
+ * source file. Rev A J1 does not provide a supply-ready pin. */
+#ifdef TS_F169_SUPPLY_READY_FN
+extern bool TS_F169_SUPPLY_READY_FN(void *user);
+#endif
+
 static bool console_write(void *user, const char *text)
 {
     (void)user;
@@ -91,13 +97,21 @@ int main(void)
         }
     }
     ts_f169_console_init();
+#ifdef TS_F169_SUPPLY_READY_FN
+    port = ts_f169_platform_with_supply(TS_F169_SUPPLY_READY_FN);
+#else
+    ts_f169_console_print("CHECK: No qualified supply monitor configured; ENABLE stays low.\r\n");
     port = ts_f169_platform();
+#endif
     __enable_interrupt();
 
     config.write = console_write;
     config.board = "MSP430F169, XT2 8 MHz, watchdog "
                    TS_STRINGIFY(TS_F169_WATCHDOG);
-    config.wiring = "ENABLE P1.0, BOOTED P1.1, UART1 TX P3.6 / RX P3.7";
+    config.wiring = "J1." TS_STRINGIFY(TS_F169_BEAR_J1_ENABLE) " ENABLE " TS_F169_ENABLE_PIN_TEXT
+                    ", J1." TS_STRINGIFY(TS_F169_BEAR_J1_BOOTED) " BOOTED " TS_F169_BOOTED_PIN_TEXT
+                    ", J1." TS_STRINGIFY(TS_F169_BEAR_J1_RXD) " RXD <- P3.6 TX"
+                    ", J1." TS_STRINGIFY(TS_F169_BEAR_J1_TXD) " TXD -> P3.7 RX";
     config.console = "USART0 TX P3.4, 115200 8N1; modem 230400 8N1";
     config.topic = TS_TOPIC_ID;
     config.interval_ms = REPORT_INTERVAL_MS;

@@ -4,35 +4,39 @@ BEAR includes power conditioning and stored energy for modem transmit bursts.
 The host must qualify stored energy before startup and follow the shutdown
 handshake. Stored energy may remain after VIN is removed.
 
-**Design hold:** the Rev A supply has not been shown adequate for modem transient loads. Do not fit or operate the modem on this design until the power path has been reviewed or redesigned and physically verified.
+**Design hold:** Rev A did not establish adequate power for modem transients and is a legacy reference. Rev B is an engineering candidate with routing and safety review ongoing. Test orders for both modem-free and modem-equipped builds are on hold; this page does not authorize assembly or power-up.
 
-Document ID: BEAR-PM-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
+Document ID: BEAR-PM-9704 | Revision: P6 (2026-12-31) | Status: Preliminary (Rev B engineering candidate)
 
 ## What power management means
 
-The module conditions its input power and stores energy for transmit bursts.
-The host remains responsible for the readiness and sequencing rules below.
+The Rev B candidate charges its supercapacitors from the host's nominal 5 V
+supply through the primary 10-pin J1 connector. The architecture does not
+require a separate battery. VIN is owned by the host; the SDK controls ENABLE,
+not VIN.
 
 ## What it means for your design
 
-- The preliminary input target is **5.0 V ±5% (4.75–5.25 V)**. A 0.5 A
-  source was an earlier design assumption, not a qualified minimum: total input
-  current, transients and burst margin require engineering validation.
-- Keep ENABLE low until VIN and stored energy are qualified. The Rev A host
-  connector does not expose a qualified energy-ready output. Charger input
-  power-good alone is not evidence that stored energy is ready.
-- The F169 engineering port assumes VIN is continuously valid from
-  initialization and uses a provisional 60-second wait. This is **not a
-  validated worst-case startup limit**. Qualify stored energy using the
-  engineering unit's supplied procedure before enabling it. A production
-  integration needs measured limits and margin or qualified monitoring.
-  Requalify after loss or interruption of VIN.
+- **5 V nominal** is not a qualified input range. Source capability, charging
+  transients and burst margin require engineering validation. Do not assume a
+  legacy 0.5 A source is compatible.
+- Keep ENABLE low until VIN and stored energy are qualified. J1 does not expose
+  an energy-ready output; J1.10 remains no connect. Rev B proposes a separate
+  READY indication as an input to a board-specific monitor, not as a
+  standalone supply-health guarantee. Neither READY alone nor charger
+  power-good substitutes for qualifying VIN and stored energy.
+- The F169 reference firmware holds ENABLE low without a board-specific
+  supply readiness check. After hardware approval, qualify VIN and stored
+  energy before each start using the unit's approved procedure and monitor.
+  Requalify after loss or interruption of VIN. A timer does not demonstrate
+  readiness.
 - Module outputs may remain driven with VIN removed or the host unpowered.
   Verify the host's powered-off input limits or add suitable isolation.
-- Do not remove VIN while BOOTED is high. After requesting shutdown, wait for
-  `TS_EVENT_STOPPED`, which confirms ENABLE and BOOTED low, not that stored
-  energy is discharged. A boot timeout does not authorize interrupting boot;
-  follow the [fault-hold procedure](../../Telemetry_Station_SDK/docs/DESIGN.md#state-machine).
+- After ENABLE goes low, keep the UART enabled and service its receiver until
+  BOOTED falls. For normal shutdown, wait for `TS_EVENT_STOPPED` before removing
+  VIN. It confirms the SDK completed the stop sequence, not that stored energy
+  is discharged. A timeout does not establish safe shutdown or authorize
+  interrupting boot. See [firmware fault handling](07_Firmware_Interface.md#driver-states).
 - Brownout ride-through, current in each operating state, usable energy, and
   shutdown performance remain unmeasured. Do not rely on ride-through.
 
@@ -49,4 +53,4 @@ send. Power use and delivery time depend on installation, coverage and actual
 measurements; no battery-life guarantee is established.
 
 **Next:** [validate power and sequencing](../../Telemetry_Station_SDK/tests/hardware/README.md)
-on the actual engineering unit before relying on any startup delay.
+on the actual engineering unit only after the applicable test hold is lifted.

@@ -36,9 +36,12 @@ typedef struct {
      *
      * The module needs a complete boot and shutdown cycle. The driver turns
      * it on, waits for boot_ready() to be true before enabling the UART, and
-     * after power_stop() waits for boot_ready() to be false before it will
-     * start the module again. Your power_stop() must not remove main power
-     * itself; do that only after the driver reports TS_EVENT_STOPPED. */
+     * after power_stop() keeps the UART enabled and reads until boot_ready()
+     * is false, then disables UART before reporting TS_EVENT_STOPPED. This
+     * implementation does not know how to answer shutdown requests: input
+     * during that interval is drained and causes a fault, not a clean stop.
+     * A shutdown timeout reports a fault but keeps polling and UART enabled
+     * while BOOTED is high. power_stop() must not remove main power. */
     bool (*power_start)(void *user);
     void (*power_stop)(void *user);
     void (*uart_enable)(void *user, bool enable);
@@ -51,6 +54,12 @@ typedef struct {
      * Do not use charger PG alone: it indicates input power, not stored energy.
      * This gate is checked before boot, not a runtime brownout monitor. */
     bool (*supply_ready)(void *user);
+
+    /* Optional nonblocking cancellation of software-buffered TX bytes before
+     * ENABLE falls. Bytes already handed to UART hardware may still complete.
+     * Must leave the receiver and UART enabled. Validate the port's buffering
+     * semantics; this is especially important when shutdown follows a fault. */
+    void (*serial_abort_tx)(void *user);
 } ts_platform_t;
 
 #endif

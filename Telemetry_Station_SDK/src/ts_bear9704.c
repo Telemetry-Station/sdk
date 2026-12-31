@@ -33,11 +33,14 @@ void ts_emit(ts_bear9704_t *ctx, ts_event_t event, int32_t detail)
  * wait_for_power_down). `final` is the state to settle in afterwards. */
 static void power_off(ts_bear9704_t *ctx, ts_state_t final)
 {
-    ctx->port.uart_enable(ctx->port.user, false);
+    if (ctx->port.serial_abort_tx) ctx->port.serial_abort_tx(ctx->port.user);
     ctx->port.power_stop(ctx->port.user);
     ctx->tx_len = ctx->tx_pos = ctx->rx_len = 0;
     ctx->rx_discard = false;
     ctx->down_final = final;
+    ctx->down_wait = true;
+    ctx->down_io_reported = false;
+    ctx->down_timeout_reported = false;
     ctx->state = TS_POWERING_DOWN;
     ts_set_deadline(ctx, TS_SHUTDOWN_TIMEOUT_MS);
 }
@@ -45,13 +48,24 @@ static void power_off(ts_bear9704_t *ctx, ts_state_t final)
 static void wait_for_power_down(ts_bear9704_t *ctx)
 {
     bool down = !ctx->port.boot_ready(ctx->port.user);
-    if (!down && !ts_expired(ts_now(ctx), ctx->deadline)) return;
-    ctx->state = ctx->down_final;
-    if (ctx->state == TS_OFF && down) ts_emit(ctx, TS_EVENT_STOPPED, 0);
-    else if (ctx->state == TS_OFF) { /* Never reported down: treat as a fault. */
-        ctx->state = TS_FAULT;
-        ts_emit(ctx, TS_EVENT_ERROR, TS_ERR_TIMEOUT);
+    if (!down) {
+        if (!ctx->down_timeout_reported && ts_expired(ts_now(ctx), ctx->deadline)) {
+            ctx->down_timeout_reported = true;
+            ctx->down_final = TS_FAULT;
+            ctx->state = TS_FAULT;
+            ts_emit(ctx, TS_EVENT_ERROR, TS_ERR_TIMEOUT);
+        }
+        return;
     }
+    if (ctx->rx_len && !ctx->down_io_reported) {
+        ctx->down_io_reported = true;
+        ctx->down_final = TS_FAULT;
+        ts_emit(ctx, TS_EVENT_ERROR, TS_ERR_PROTOCOL);
+    }
+    ctx->port.uart_enable(ctx->port.user, false);
+    ctx->down_wait = false;
+    ctx->state = ctx->down_final;
+    if (ctx->state == TS_OFF) ts_emit(ctx, TS_EVENT_STOPPED, 0);
 }
 
 /* Unrecoverable: power down, and report any message that was in flight. */
@@ -105,7 +119,8 @@ ts_result_t ts_bear_init(ts_bear9704_t *ctx, const ts_platform_t *port,
 ts_result_t ts_bear_start(ts_bear9704_t *ctx)
 {
     if (!ctx) return TS_ERR_ARGUMENT;
-    if (ctx->state != TS_OFF && ctx->state != TS_FAULT) return TS_ERR_BUSY;
+    if ((ctx->state != TS_OFF && ctx->state != TS_FAULT) || ctx->down_wait)
+        return TS_ERR_BUSY;
     if (ctx->port.boot_ready(ctx->port.user)) return TS_ERR_BUSY;
     ctx->mo_pending = ctx->mt_pending = ctx->mt_available = false;
     ctx->rx_len = ctx->tx_len = ctx->tx_pos = 0;
@@ -281,8 +296,15 @@ static void on_frame(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
         ts_mo_on_frame(ctx, f);
     } else if (ctx->state == TS_SHUTDOWN_WAIT &&
                !strcmp(f->target, "operationalState")) {
+        char mode[32];
         if (f->code != TS_JSPR_OK) {
             ts_fail(ctx, TS_ERR_REJECTED);
+            return;
+        }
+        if (ts_tx_busy(ctx) ||
+            !ts_json_string(f->json, "state", mode, sizeof(mode)) ||
+            strcmp(mode, "inactive")) {
+            ts_fail(ctx, TS_ERR_PROTOCOL);
             return;
         }
         power_off(ctx, TS_OFF);
@@ -349,6 +371,50 @@ static bool write_serial(ts_bear9704_t *ctx)
     return true;
 }
 
+static void shutdown_error(ts_bear9704_t *ctx, ts_result_t error)
+{
+    if (!ctx->down_io_reported) {
+        ctx->down_io_reported = true;
+        ctx->down_final = TS_FAULT;
+        ts_emit(ctx, TS_EVENT_ERROR, error);
+    }
+}
+
+/* A simStatus notification requires no response; other frames are not yet
+ * supported in shutdown, and must not be silently treated as a clean stop. */
+static void drain_shutdown(ts_bear9704_t *ctx)
+{
+    unsigned i;
+    for (i = 0; i < TS_POLL_BYTE_BUDGET; ++i) {
+        uint8_t byte;
+        int16_t n;
+        if (!ctx->port.boot_ready(ctx->port.user)) return;
+        n = ctx->port.serial_read(ctx->port.user, &byte, 1);
+        if (n == 0) return;
+        if (n < 0 || n > 1) { shutdown_error(ctx, TS_ERR_IO); return; }
+        if (byte == 0x11u || byte == 0x13u) continue;
+        if (byte == '\n' && !ctx->rx_len) continue;
+        if (ctx->rx_discard) {
+            if (byte == '\r') ctx->rx_discard = false;
+        } else if (byte == '\r') {
+            ts_jspr_frame_t frame;
+            ctx->rx[ctx->rx_len] = '\0';
+            if (!ts_jspr_parse(ctx->rx, &frame))
+                shutdown_error(ctx, TS_ERR_PROTOCOL);
+            else if (frame.code != TS_JSPR_UNSOLICITED ||
+                     strcmp(frame.target, "simStatus"))
+                shutdown_error(ctx, TS_ERR_UNSUPPORTED);
+            ctx->rx_len = 0;
+        } else if (byte != 0 && ctx->rx_len + 1u < sizeof(ctx->rx)) {
+            ctx->rx[ctx->rx_len++] = (char)byte;
+        } else {
+            ctx->rx_len = 0;
+            ctx->rx_discard = true;
+            shutdown_error(ctx, TS_ERR_PROTOCOL);
+        }
+    }
+}
+
 /* Returns true once the modem has booted and the handshake has begun. */
 static bool wait_for_boot(ts_bear9704_t *ctx)
 {
@@ -391,7 +457,8 @@ static void check_timeouts(ts_bear9704_t *ctx)
 
 void ts_bear_poll(ts_bear9704_t *ctx)
 {
-    if (!ctx || ctx->state == TS_OFF || ctx->state == TS_FAULT) return;
+    if (!ctx || ctx->state == TS_OFF ||
+        (ctx->state == TS_FAULT && !ctx->down_wait)) return;
     if (ctx->state == TS_CHARGING) {
         ts_result_t result = TS_OK;
         /* Unexpected BOOTED while ENABLE is low is a wiring/state fault. */
@@ -410,11 +477,18 @@ void ts_bear_poll(ts_bear9704_t *ctx)
         return;
     }
     if (ctx->state == TS_FAULT_HOLD) {
-        if (ctx->port.boot_ready(ctx->port.user)) power_off(ctx, TS_FAULT);
+        if (ctx->port.boot_ready(ctx->port.user)) {
+            ctx->port.uart_enable(ctx->port.user, true);
+            power_off(ctx, TS_FAULT);
+        }
         return;
     }
-    if (ctx->state == TS_POWERING_DOWN) {
+    if (ctx->down_wait) {
         wait_for_power_down(ctx);
+        if (ctx->down_wait) {
+            drain_shutdown(ctx);
+            wait_for_power_down(ctx);
+        }
         return;
     }
     if (ctx->state == TS_BOOTING && !wait_for_boot(ctx)) return;

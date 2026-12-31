@@ -32,10 +32,18 @@
 #ifndef REPORT_INTERVAL_MS
 #define REPORT_INTERVAL_MS 60000UL /* Shortened so soak cycles run quickly. */
 #endif
+#define SIM_SUPPLY_READY_MS 60000UL
+#ifndef TS_F169_TEST_UNCONFIGURED
+#define TS_F169_TEST_UNCONFIGURED 0
+#endif
 
 /* The real firmware, with its main() renamed so this file can drive it. The
  * stop hook lets main() return normally (coverage counts stay exact). */
 static bool firmware_stop(void);
+static bool model_supply_ready(void *user);
+#if !TS_F169_TEST_UNCONFIGURED
+#define TS_F169_SUPPLY_READY_FN model_supply_ready
+#endif
 #define TS_FIRMWARE_STOP() firmware_stop()
 #define main firmware_main
 #include "../examples/msp430f169/main.c"
@@ -75,7 +83,9 @@ typedef struct {
     bool swapped;          /* UART TX/RX wires crossed the wrong way. */
     bool booted_stuck;     /* BOOTED wire shorted high. */
     bool xt2_dead;         /* 8 MHz crystal missing: OSCFault never clears. */
+    bool lose_supply_after_cycle;
     unsigned xt2_spins;
+    uint32_t ready_at;
     uint32_t boot_delay, fall_delay;
     uint32_t now, enable_edge, enable_high_ms;
     bool enable;
@@ -89,6 +99,13 @@ typedef struct {
 } board_t;
 
 static board_t board;
+
+static bool model_supply_ready(void *user)
+{
+    (void)user;
+    return board.now >= board.ready_at &&
+           !(board.lose_supply_after_cycle && board.enable_rises);
+}
 
 volatile unsigned char *ts_stub_ifg1(void)
 {
@@ -119,6 +136,7 @@ static void board_init(void)
     sim_init(&board.m);
     board.modem = sim_platform(&board.m);
     board.connected = true;
+    board.ready_at = SIM_SUPPLY_READY_MS;
     board.boot_delay = 1500;
     board.fall_delay = 700;
     board.limit_ms = 10u * 60u * 1000u;
@@ -139,7 +157,8 @@ static void model_booted(void)
         board.enable = enable;
         board.enable_edge = board.now;
         if (enable) {
-            assert(board.now >= TS_F169_CHARGE_WAIT_MS);
+            assert(model_supply_ready(NULL));
+            assert(!(P1IN & BIT1) && !(P3SEL & (BIT6 | BIT7)));
             board.enable_rises++;
         }
     }
@@ -216,6 +235,9 @@ void __bis_SR_register(unsigned int bits)
     assert(status_register & GIE); /* Sleeping without interrupts would hang. */
     board.now++;
     model_booted();
+    if (!(P1IN & BIT1) &&
+        (board.enable || board.now - board.enable_edge > board.fall_delay + 1u))
+        assert(!(P3SEL & (BIT6 | BIT7)) && !(P3DIR & (BIT6 | BIT7)));
     if ((TACTL & MC_1) && (TACCTL0 & CCIE)) timer_a0_isr();
     model_modem_uart();
     model_console();
@@ -277,7 +299,7 @@ static void test_firmware_first_flash(void)
 {
     board_init();
 #if REPORT_INTERVAL_MS == 0
-    board.stop_ms = TS_F169_CHARGE_WAIT_MS + 150000u;
+    board.stop_ms = SIM_SUPPLY_READY_MS + 150000u;
     assert(run_firmware(NULL, 0) == 0);
     SEE("one checkout");
     SEE("Checkout complete; automatic repeats disabled.");
@@ -290,7 +312,7 @@ static void test_firmware_first_flash(void)
     check_lines();
     SEE("Telemetry Station SDK v" TS_SDK_VERSION_STRING "  |  BEAR Module 9704 checkout");
     SEE(" Board    MSP430F169, XT2 8 MHz");
-    SEE(" Wiring   ENABLE P1.0, BOOTED P1.1, UART1 TX P3.6 / RX P3.7");
+    SEE(" Wiring   J1.5 ENABLE P1.0, J1.6 BOOTED P1.1, J1.8 RXD <- P3.6 TX, J1.7 TXD -> P3.7 RX");
     SEE("PASS   Module off at reset  BOOTED low");
     SEE("PASS   Module boot          BOOTED high after 150");
     SEE("PASS   Serial link          modem replied in");
@@ -369,11 +391,31 @@ static void test_firmware_booted_stuck_high(void)
     assert(!(P1OUT & BIT0)); /* ENABLE never raised onto a live module. */
 }
 
+static void test_firmware_supply_not_ready(void)
+{
+    board_init();
+    board.ready_at = UINT32_MAX;
+    assert(run_firmware(" RESULT ", 1) == 0);
+    SEE("supply qualification failed; ENABLE not asserted");
+    assert(board.now >= TS_CHARGE_TIMEOUT_MS && board.enable_rises == 0u);
+    assert(board.m.sent_log[0] == '\0');
+}
+
+#if REPORT_INTERVAL_MS > 0
+static void test_firmware_requalifies_supply(void)
+{
+    board_init();
+    board.lose_supply_after_cycle = true;
+    assert(run_firmware("supply qualification failed; ENABLE not asserted", 1) == 0);
+    assert(board.enable_rises == 1u && !(P1OUT & BIT0));
+}
+#endif
+
 /* Built with TS_ENABLE_CONSOLE=0: the same checkout cycles, silently. */
 static void test_firmware_headless(void)
 {
     board_init();
-    board.stop_ms = TS_F169_CHARGE_WAIT_MS + 2u * REPORT_INTERVAL_MS + 15000u;
+    board.stop_ms = SIM_SUPPLY_READY_MS + 2u * REPORT_INTERVAL_MS + 15000u;
     assert(run_firmware(NULL, 0) == 0);
     assert(board.console_len == 0u);
     assert(!(ME1 & UTXE0) && !(P3SEL & (BIT4 | BIT5)) && !(IE1 & UTXIE0));
@@ -510,6 +552,9 @@ static void test_modem_port(void)
     }
 
     /* Power pins. */
+    assert(port.supply_ready && !port.supply_ready(port.user));
+    for (uint32_t t = 0; t < TS_CHARGE_TIMEOUT_MS; ++t) timer_a0_isr();
+    assert(!port.supply_ready(port.user) && !(P1OUT & BIT0));
     assert(port.power_start(port.user) && (P1OUT & BIT0));
     assert(!port.boot_ready(port.user));
     P1IN = BIT1;
@@ -531,6 +576,17 @@ static void test_modem_port(void)
     assert(port.serial_write(port.user, big, sizeof big) == 5);
     while (IE2 & UTXIE1) usart1_tx_isr();
     assert(port.serial_write(port.user, big, 0) == 0 && !(IE2 & UTXIE1));
+
+    /* Abort queued TX without disabling the receive path or interrupts. */
+    assert(port.serial_abort_tx);
+    assert(port.serial_write(port.user, big, 3) == 3 && (IE2 & UTXIE1));
+    status_register = GIE;
+    port.serial_abort_tx(port.user);
+    assert((status_register & GIE) && !(IE2 & UTXIE1) && (IE2 & URXIE1));
+    assert(!(U1CTL & SWRST) && (P3SEL & (BIT6 | BIT7)) == (BIT6 | BIT7));
+    status_register = 0;
+    port.serial_abort_tx(port.user);
+    assert(!(status_register & GIE));
 
     /* Reads: in order, empty, and overflow reported once as an error. */
     assert(port.serial_read(port.user, &byte, 1) == 0);
@@ -564,6 +620,17 @@ static void test_console_stubs(void)
 
 int main(int argc, char **argv)
 {
+#if TS_ENABLE_CONSOLE
+    if (TS_F169_TEST_UNCONFIGURED) {
+        board_init(); /* The model can be ready, but the firmware cannot tell. */
+        assert(run_firmware(" RESULT ", 1) == 0);
+        SEE("No qualified supply monitor configured; ENABLE stays low.");
+        SEE("supply qualification failed; ENABLE not asserted");
+        assert(board.now >= TS_CHARGE_TIMEOUT_MS && board.enable_rises == 0u);
+        assert(board.m.sent_log[0] == '\0');
+        return 0;
+    }
+#endif
     if (argc > 1 && !strcmp(argv[1], "console")) {
         board_init();
         if (argc > 2 && !strcmp(argv[2], "nomodule")) board.connected = false;
@@ -579,6 +646,10 @@ int main(int argc, char **argv)
     test_firmware_no_module();
     test_firmware_swapped_uart();
     test_firmware_booted_stuck_high();
+    test_firmware_supply_not_ready();
+#if REPORT_INTERVAL_MS > 0
+    test_firmware_requalifies_supply();
+#endif
 #else
     test_console_stubs();
     test_firmware_headless();

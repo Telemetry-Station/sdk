@@ -58,7 +58,7 @@ into an overall PASS.
 
 Rev A release gates added 2026-11-15:
 
-- Measure cold-bank charge time over input, temperature and capacitance tolerance, including thermal foldback and modem/logic load. Establish VCAP boot threshold, hysteresis, timeout and charge margin. The provisional 60 s bench delay is not acceptance evidence.
+- Measure cold-bank charge time over input, temperature and capacitance tolerance, including thermal foldback and modem/logic load. Establish VCAP boot threshold, hysteresis, timeout and charge margin. Verify the approved supply monitor keeps ENABLE low until VIN and stored energy qualify, including on repeat starts.
 - Confirm ENABLE stays low and UART isolated during charging; test slow/missing charge, cancellation, timer wrap and a separate boot deadline. PG alone must never authorize boot. Validate any STAT gate against its fault blinking and startup rail behavior.
 - Test host reset during boot and while running using an approved recovery procedure. The reference initialization drives ENABLE low; it is not a safe hot-attach/reset recovery implementation.
 - Measure powered-BEAR/unpowered-host injection and retained-bank behavior after VIN removal; qualify host I/O or add isolation.

@@ -2,11 +2,11 @@
 
 This is the connection contract: which wire does what, which voltages are compatible, and when the module may start or stop. A wrong connection can interrupt communication or damage hardware.
 
-**Before wiring:** [follow the integration checklist](06_Integration_Guide.md). The tables below are for checking a specific host against the preliminary Rev A interface.
+**Before wiring:** [check the integration hold](06_Integration_Guide.md). The tables describe the proposed interface, not approved wiring or electrical limits.
 
-Document ID: BEAR-HI-9704 | Revision: P6 (2026-12-22) | Status: Preliminary (Rev A design values; verification pending at EVT)
+Document ID: BEAR-HI-9704 | Revision: P7 (2026-12-31) | Status: Preliminary (Rev B engineering candidate)
 
-This document defines how a host system connects to the BEAR Module 9704. The signal set, directions and sequencing below are defined. Connector, pin assignment and electrical limits are Rev A design values; hardware verification is pending at EVT.
+Rev B retains the published J1 pinout from Rev A. Routing and safety review are ongoing, and both modem-free and modem-equipped test orders remain on hold. Rev A electrical values are legacy reference only and do not establish Rev B compatibility.
 
 ## Signals
 
@@ -14,18 +14,16 @@ Directions are relative to the module. These are preliminary design values, not 
 
 | Signal | Direction | Type | Function | Required |
 |---|---|---|---|---|
-| VIN | Input | Power | Main supply | Yes |
+| VIN | Input | Power | Host-supplied nominal 5 V; charges module supercapacitors | Yes |
 | GND | Reference | Ground | Power and signal return | Yes |
-| ENABLE | Input | Logic | High switches the modem on, low switches it off | Yes |
+| ENABLE | Input | Logic | High requests startup, low requests orderly shutdown | Yes |
 | BOOTED | Output | Logic | High when the modem has finished booting. Low after shutdown | Yes |
 | TXD | Output | Logic | Serial data from the module (host receives) | Yes |
 | RXD | Input | Logic | Serial data to the module (host transmits) | Yes |
 | TX_ACTIVE | Output | Logic | High while the modem is transmitting | Optional |
-| WAKE_IN | Input | Logic | Reserved for host-controlled low-power wake | Optional |
-| WAKE_OUT | Output | Logic | Reserved for waking the host on a modem event | Optional |
 | ANT | RF | RF | Antenna connection | Yes |
 
-In Rev A, ENABLE has a 100 kΩ pull-down (modem off by default), BOOTED has a 100 kΩ pull-down, and the modem TXD line has a 100 kΩ pull-up (idle high). WAKE_IN and WAKE_OUT are on test pads TP10 and TP9 only, not on the host connector. Treat TXD as invalid until BOOTED is high.
+Treat TXD as invalid until BOOTED is high. J1.10 remains no connect. The Rev B candidate proposes a separate READY indication, not a signal on J1. It requires board-specific host integration; READY alone is not a qualified indication of supply health. The monitor interface and electrical limits are not released.
 
 ## Serial interface
 
@@ -35,9 +33,9 @@ In Rev A, ENABLE has a 100 kΩ pull-down (modem off by default), BOOTED has a 10
 | Baud rate | 230400 (as used by the SDK reference port) |
 | Flow control | None |
 | Protocol | JSPR, the 9704's JSON-based command protocol, implemented by the SDK |
-| Logic levels | 3.3 V CMOS. See [Host compatibility](#host-compatibility) |
+| Logic levels | Pending qualification. See [Host compatibility](#host-compatibility) |
 
-At 230400 baud a byte arrives about every 43 microseconds. Use a receive interrupt or DMA with a buffer, not polling. Your clock source must generate this baud rate accurately. See [Integration guide](06_Integration_Guide.md).
+At 230400 baud a byte arrives about every 43 microseconds. Use interrupt- or DMA-driven reception with buffering, and service that buffer regularly. Validate baud error, framing and service latency on the target; exact modem baud tolerance has not been verified. See [Integration guide](06_Integration_Guide.md).
 
 ## Power sequencing
 
@@ -51,7 +49,7 @@ sequenceDiagram
     participant M as BEAR Module 9704
     H->>H: Set module-facing inputs to high impedance or low
     H->>M: Apply VIN
-    H->>H: Qualify stored energy (SDK supply_ready gate)
+    H->>H: Qualify VIN and stored energy (SDK supply_ready gate)
     H->>M: ENABLE high
     M-->>H: BOOTED high (modem has booted)
     H->>H: Initialise UART pins and peripheral
@@ -59,8 +57,8 @@ sequenceDiagram
     M-->>H: Ready
 ```
 
-1. Before power is applied, hold every host pin that connects to a module input at high impedance or low. This prevents back-powering the module through its input protection.
-2. Apply VIN and qualify stored energy before asserting ENABLE (see t_VIN below).
+1. Before power is applied, ensure ENABLE is low and avoid driving the module UART input. Verify isolation and powered-off pin behavior for the intended host.
+2. Apply VIN and qualify VIN and stored energy before asserting ENABLE on every start (see t_VIN below).
 3. Drive ENABLE high.
 4. Wait for BOOTED to go high. The SDK waits up to `TS_BOOT_TIMEOUT_MS`.
 5. Only now initialise the UART pins and start communicating.
@@ -73,26 +71,26 @@ sequenceDiagram
     participant M as BEAR Module 9704
     H->>M: Command modem inactive (SDK)
     M-->>H: Acknowledged
-    H->>H: Stop serial communication
     H->>M: ENABLE low
+    H->>H: Keep the UART enabled and serviced
     M-->>H: BOOTED low (modem has shut down)
     H->>H: Set module-facing inputs to high impedance or low
     H->>M: Remove VIN (optional)
 ```
 
-1. Stop communicating. The SDK commands the modem inactive first.
+1. On the normal path the SDK requests that the modem go inactive. Do not send new application traffic.
 2. Drive ENABLE low.
-3. Wait for BOOTED to go low.
+3. Keep the UART enabled and service its receiver until BOOTED goes low.
 4. Set module-facing pins to high impedance or low.
-5. Only now may VIN be removed.
+5. On normal completion, wait for `TS_EVENT_STOPPED` before removing VIN. A timeout or error is not completion.
 
-The SDK currently disables its UART before driving ENABLE low and does not process serial traffic while waiting for BOOTED low. Whether this behavior satisfies the current modem requirements must be reviewed and verified before operating a fitted modem. Do not treat this sequence as a hardware qualification.
+The SDK services shutdown-time input while BOOTED is high but does not answer shutdown requests. Hardware behavior and any required shutdown-time exchanges must be verified before modem operation. See [firmware fault handling](07_Firmware_Interface.md#driver-states) for the timeout and input-error behavior.
 
 ### Rules
 
 - After ENABLE goes high, wait for BOOTED high before driving ENABLE low again.
 - After ENABLE goes low, wait for BOOTED low before driving ENABLE high again.
-- Never remove VIN before BOOTED has gone low, unless the supply is lost unexpectedly. Ride-through performance has not been measured. See [04 Power management](04_Power_Management.md).
+- Do not deliberately remove VIN before orderly shutdown completes. Unexpected supply loss is a fault; ride-through performance has not been measured. See [04 Power management](04_Power_Management.md).
 
 The Iridium 9704 modem requires this handshake. Interrupting a boot or shutdown can damage it.
 
@@ -102,24 +100,14 @@ The Iridium 9704 modem requires this handshake. Interrupting a boot or shutdown 
 |---|---|---|
 | t_BOOT | ENABLE high to BOOTED high | Not established for this design. Characterize at EVT |
 | t_DOWN | ENABLE low to BOOTED low | Not established for this design. Characterize at EVT |
-| t_VIN | VIN valid to ENABLE allowed | Qualify VCAP before ENABLE. About 26 s nominal; ~39 s at maximum capacitance and combined divider/current tolerance corners before thermal effects, load and taper. F169 bench wait: 60 s provisional, not a guaranteed worst-case limit |
+| t_VIN | VIN valid to ENABLE allowed | Qualify VIN and stored energy. Rev A charge estimates are not Rev B limits; a delay or power-good alone does not establish readiness |
 | t_UART | BOOTED high to first serial command accepted | Not established for this design. Characterize at EVT |
 
 The SDK uses a provisional default boot timeout (30 s), configurable with `TS_BOOT_TIMEOUT_MS`; its suitability requires validation.
 
 ## Host compatibility
 
-The interface is designed for 3.3 V class microcontrollers. The host interface is powered from the module's 3.3 V I/O rail.
-
-| Parameter | Value |
-|---|---|
-| Module input V_IH / V_IL (ENABLE, RXD) | ≥ 2.0 V / ≤ 0.8 V |
-| Module input range | 0 to 5.5 V; inputs are 5 V tolerant |
-| Module output V_OH (BOOTED, TXD, TX_ACTIVE) | ≥ 2.4 V at −16 mA; 3.3 V nominal |
-| Module output V_OL | ≤ 0.4 V at 16 mA |
-| Unpowered behavior | I_off ≤ ±10 µA at buffer V_CC = 0 V only. With BEAR powered, outputs remain driven; the host must tolerate these levels while unpowered or use isolation |
-
-Do not assume 5 V host compatibility from these preliminary component-level values. Verify the complete interface, including powered-off behavior and the host's input thresholds, on the intended hardware before connection.
+Rev B input thresholds, output levels, drive limits, and powered-off behavior remain unqualified. Do not assume compatibility with 3.3 V or 5 V hosts from Rev A design values. Module outputs can drive an unpowered host; verify both power domains and add isolation where needed before connection.
 
 ## Connector
 
@@ -127,7 +115,7 @@ Do not assume 5 V host compatibility from these preliminary component-level valu
 |---|---|
 | Host connector type and pitch | J1: Molex Micro-Fit 3.0 43045-1012, 2 × 5, 3.0 mm pitch, keyed and polarized |
 | Host pin assignment | 1, 2 VIN · 3, 4 GND · 5 ENABLE · 6 BOOTED · 7 TXD · 8 RXD · 9 TX_ACTIVE · 10 reserved (no connect) |
-| RF connector | J2: Amphenol 132134 SMA jack, vertical, 50 Ω |
+| RF connector | J2: 50 Ω SMA jack (Rev A reference: Amphenol 132134, vertical) |
 | Mating parts | Molex 43025-1000 housing with 43030-0007 crimp terminals; SMA plug antenna or cable |
 | Evaluation adapter board | Define and publish with the evaluation-kit interface package **[Pending decision]** |
 

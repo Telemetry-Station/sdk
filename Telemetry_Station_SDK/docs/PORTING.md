@@ -12,6 +12,7 @@ The driver never touches hardware directly. It calls the functions in a `ts_plat
 |---|---|
 | `serial_read` | Return the number of bytes stored (the driver asks for one), `0` if none, negative on error (such as lost bytes). Returns `int16_t` and must never exceed the requested capacity. Never block. |
 | `serial_write` | Accept up to `length` bytes and return how many were taken (`int16_t`). May take fewer, never more than requested. Never block. |
+| `serial_abort_tx` | Optional nonblocking cancellation of software-buffered TX without disabling RX; hardware-loaded bytes may finish. |
 | `millis` | Monotonic elapsed milliseconds that keep advancing while the SDK runs. Do not use a clock that jumps when calendar time is corrected. Wraparound is handled. |
 | `power_start` / `power_stop` | Assert/deassert ENABLE only; never switch VIN here. |
 | `supply_ready` | Nonblocking stored-energy qualification before ENABLE. Template fails closed until implemented. NULL means the application explicitly qualifies supply before every start. |
@@ -22,13 +23,17 @@ Use interrupts to fill a receive buffer. At 230400 baud a byte arrives about eve
 
 ## Serial settings
 
-The BEAR Module 9704 talks 8N1 at 230400 baud. Check your MCU's clock can produce this accurately. On the MSP430F169 the internal oscillator cannot, so the port uses an external 8 MHz crystal.
+The reference port is configured for 230400 baud, 8N1. The modem guide describes 230 kbaud, 8N1; confirm its exact rate and tolerance with the vendor. Check your MCU clock and full link tolerance. The MSP430F169 port uses an external 8 MHz crystal; target-level performance remains to be verified.
 
 ## What "power management" means
 
-The Iridium modem draws very little power while idle and short, large bursts of current when it transmits. A bare microcontroller supply usually cannot supply those bursts and may reset. The BEAR Module includes **power management**: circuitry that regulates the supply to the modem, copes with the bursts, and provides an ENABLE/BOOTED interface sequenced by the SDK after the host qualifies stored energy. Your adapter must qualify supply readiness, drive ENABLE, read BOOTED and manage the serial interface without blocking. These are the `power_start`, `power_stop` and `boot_ready` functions above.
+The modem has transient power demands that a microcontroller supply may not support. A power design must be qualified for the actual host, modem and operating conditions; this SDK does not establish that the module's power design handles those loads. Your adapter must qualify supply readiness, drive ENABLE, read BOOTED and manage the serial interface without blocking.
 
-The modem needs a complete shutdown handshake: after `power_stop`, wait for `boot_ready` to read low before restarting or removing main power. The driver does this and reports `TS_EVENT_STOPPED` when it is safe.
+The modem needs a complete shutdown handshake: after `power_stop`, keep UART serviceable until `boot_ready` falls, then release the UART before reporting `TS_EVENT_STOPPED`. Keep polling even after a shutdown timeout; the faulted driver retains UART while BOOTED is high and blocks restart until the low state is observed and processed. `STOPPED` confirms only the ENABLE/BOOTED handshake, not removal of all power.
+
+During shutdown the driver incrementally accepts `299 simStatus` notifications without replying. Other complete JSPR frames are currently unsupported and cause `TS_ERR_UNSUPPORTED`, without a clean stop; malformed or incomplete frames cause `TS_ERR_PROTOCOL`. The driver **does not answer** modem requests received after ENABLE falls. Shutdown-request handling and target behavior must be validated and implemented before claiming complete modem compatibility. The optional `serial_abort_tx` callback cancels bytes still in a port's software TX queue before `power_stop` without disabling reception; a byte already loaded in UART hardware may still finish. The MSP430F169 port implements this software-queue cancellation. Ports without it need their own validated strategy to prevent stale queued traffic during shutdown, particularly after faults.
+
+The new callback changes `ts_platform_t`'s binary layout. Rebuild all objects together and zero-initialize every platform struct before assigning callbacks.
 
 Hardware details are in the [BEAR Module documentation](../../BEAR_Module/README.md). The exact pins and logic levels of the BEAR Module 9704 are published at Rev A. The pins in the F169 port are bench wiring. Confirm voltage levels on both sides before connecting.
 
@@ -51,10 +56,23 @@ Build-time checks reject invalid feature flags and poll budgets outside 1–6553
 
 - VIN is supplied by the application. `power_start`/`power_stop` control ENABLE only. `STOPPED` confirms ENABLE/BOOTED low; capacitor-backed rails can still be energized.
 - `supply_ready` must represent qualified stored energy, not charger PG. `TS_CHARGING` keeps ENABLE low and waits without blocking. Charge timeout or pre-enable failure reports `TS_ERR_SUPPLY` without asserting ENABLE. Charge timeout defaults to 120 s; boot and shutdown each have independent 30 s defaults. These are software policies, not measured modem limits. Shutdown may cancel charging; once ENABLE rises, the complete boot/shutdown handshake remains required.
-- The F169 bench adapter assumes VIN valid before `ts_f169_init()` and continuously applied thereafter. It waits `TS_F169_CHARGE_WAIT_MS` (60 s provisional), once per initialization. VIN interruption requires controlled recovery and supply requalification. A timer alone cannot detect brownout; production integration requires measured charge limits or a qualified supply monitor.
+- The F169 port keeps ENABLE low by default. Supply a nonblocking, board-specific `bool (*)(void *)` readiness check to `ts_f169_platform_with_supply()`; the example accepts its function name as `TS_F169_SUPPLY_READY_FN`. The example passes a NULL context. Rev A J1 has no supply-ready pin. After hardware approval, use a qualified method to check VIN and stored energy on each start; neither elapsed time nor charger PG is sufficient. This gate does not monitor brownout during a session. VIN interruption requires controlled recovery and requalification.
 - `TS_EVENT_READY` means protocol initialization completed. `ts_bear_is_ready()` can remain true during an IMEI/signal query. Use `ts_bear_can_send()` and check `ts_bear_send() == TS_OK` before retiring a pending payload. Call mutating APIs in the main loop, not callbacks. No automatic retransmission follows an unknown delivery result.
 - Poll every 1 ms for the reference configuration. At 230400 8N1 the input rate is 23040 bytes/s: a 64-byte poll budget requires a sustained interval below 2.78 ms. A 128-slot ring has 127 usable bytes, about 5.51 ms burst capacity. Budget both drain throughput and worst-case interrupt/loop latency; validate on the target.
 - Unpowered host inputs must tolerate driven module outputs or have isolation. Buffer Ioff only applies when the buffer supply itself is zero. A disabled host UART does not establish electrical isolation.
 - Adding `supply_ready` changes the platform struct and CHARGING changes state values. Rebuild all objects together; use symbolic enums and zero-initialize platform structs. NULL supply gates remain supported only under the explicit external-qualification contract.
 
 **Next:** [validate the completed adapter on hardware](../tests/hardware/README.md). Computer tests alone do not validate a new port.
+
+## Checking hardware revisions against the SDK
+
+After each board revision, export the **top-level** schematic from the local board checkout and check the J1 pin/net map before updating the SDK or building an image for that revision. Run from `Telemetry_Station_SDK`:
+
+```sh
+kicad-cli sch export netlist --format kicadxml --output /tmp/bear-interface.xml /path/to/board/top-level.kicad_sch
+python3 tools/check_bear_connector.py /tmp/bear-interface.xml
+```
+
+Keep the netlist local; the SDK does not need a copy of the hardware design. A pin mismatch (including a newly connected reserved pin) fails the check. Review the schematic and the final PCB mapping before adjusting the SDK definitions, harness instructions, and tests together.
+
+A matching J1 map does not mean the interface behavior is unchanged. For power-path revisions, separately review logic levels and polarities, what the host can measure before ENABLE, whether ENABLE can be delayed internally, when BOOTED asserts/deasserts, how long VIN must remain applied, and whether the UART is electrically isolated when either side is off. Revisit boot/shutdown timeouts and fault handling if the revised design changes these guarantees. A draft control block or a schematic-only pass does not replace the board's hardware approval or justify enabling the modem.

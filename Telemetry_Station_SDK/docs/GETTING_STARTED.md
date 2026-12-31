@@ -144,18 +144,18 @@ A complete validated shopping list, labeled cable kit and tested toolchain insta
 
    After the hardware hold is resolved, connect the supply and a suitable Iridium antenna according to the approved unit-specific procedure. J1 pin 9 is optional TX_ACTIVE; pin 10 is NC. Confirm connector orientation using the hardware drawing. You also need an 8 MHz XT2 crystal and compatible host inputs, including when the host is unpowered.
 
-   Apply VIN with ENABLE low before MCU initialization. Qualify stored energy using the engineering unit’s supplied test procedure. The F169 port waits 60 s from initialization before ENABLE, a provisional bench policy requiring EVT validation; PG is not charge-ready. Keep VIN applied between cycles. See [power requirements](../../BEAR_Module/docs/04_Power_Management.md).
-2. **Build and flash.** In CCS, import [`ccs/bear9704_sdk_msp430f169.projectspec`](../ccs/bear9704_sdk_msp430f169.projectspec), build, and flash. From the command line, `python3 tools/build_f169.py --order orders/bench.json` builds an image with the console enabled. It does not flash the board; program the generated `firmware.out` with your probe.
+   Apply VIN with ENABLE low before MCU initialization. A qualified supply monitor must confirm VIN and stored energy before each enable; J1 does not expose a supply-ready pin. Keep VIN applied between cycles. See [power requirements](../../BEAR_Module/docs/04_Power_Management.md).
+2. **Build and flash.** In CCS, import [`ccs/bear9704_sdk_msp430f169.projectspec`](../ccs/bear9704_sdk_msp430f169.projectspec). For an approved engineering unit, add the unit-specific monitor source to the project and define `TS_F169_SUPPLY_READY_FN` as the name of its nonblocking `bool` callback taking `void *`; see [porting](PORTING.md#rev-a-integration-contract--2026-11-15). Build and flash using your probe. The unmodified CCS project and `python3 tools/build_f169.py --order orders/bench.json` produce a console-enabled image that intentionally leaves ENABLE low.
 3. **Open the console** at **115200 8N1** on the adapter. Any terminal works; colour is ANSI.
-4. **Start from a confirmed stopped modem using the engineering unit’s setup procedure.** Supply qualification starts first; the first ENABLE waits for the provisional 60 s gate. The default bench configuration runs one checkout and then stays idle. Repetition is an explicit configuration choice.
+4. **Start from a confirmed stopped modem using the engineering unit’s setup procedure.** With a configured monitor, the SDK waits for it to confirm readiness before asserting ENABLE. The default bench configuration runs one checkout attempt and then stays idle. Repetition is an explicit configuration choice.
 
-This excerpt comes from the host test of the F169 firmware, including the charge wait. It is not a hardware measurement; the IMEI is fictional:
+This excerpt comes from the host test of the F169 firmware. Only the simulator makes readiness true at 60 s; that is not a hardware threshold or validation. The IMEI is fictional:
 
 ```text
 [    0.036] PASS   Module off at reset  BOOTED low
-[   15.042] WAIT   Module boot          charging power reserve; keep power connected
-[   30.042] WAIT   Module boot          charging power reserve; keep power connected
-[   45.042] WAIT   Module boot          charging power reserve; keep power connected
+[   15.042] WAIT   Module boot          waiting for qualified supply; ENABLE held low
+[   30.042] WAIT   Module boot          waiting for qualified supply; ENABLE held low
+[   45.042] WAIT   Module boot          waiting for qualified supply; ENABLE held low
 [   60.042] WAIT   Module boot          waiting for BOOTED to rise (0 s)
 [   61.501] PASS   Module boot          BOOTED high after 1502 ms
 [   61.504] PASS   Serial link          modem replied in 3 ms
@@ -219,7 +219,7 @@ The decoder only supports the included schema. A checksum failure is a failed ch
 
 | Row shows | What to check |
 |---|---|
-| `WAIT` with `charging power reserve; keep power connected` | Expected while the first-start supply gate is waiting. The F169 bench policy waits 60 s; do not reset it to skip this step |
+| `WAIT` with `waiting for qualified supply; ENABLE held low` | The supply monitor has not confirmed readiness. Without a configured monitor the reference firmware never asserts ENABLE |
 | Nothing at all on the console | Console wiring (P3.4 to adapter RX, common ground) and baud. If still blank, XT2: the firmware stops with everything off when the crystal does not start |
 | Module off at reset CHECK `BOOTED stuck high` | `BOOTED` wiring or a module still powered from an earlier run |
 | Module boot CHECK `BOOTED never rose` | Module supply, `ENABLE` wiring. The driver then holds `ENABLE` for safety, so Power down also reports `ENABLE held`; follow the engineering unit’s recovery procedure after correcting the fault |
@@ -260,7 +260,7 @@ For a battery product, start the module only when you have something to send and
 | Symptom | Likely cause |
 |---|---|
 | `ts_bear_init` returns `TS_ERR_ARGUMENT` | A function is missing from your `ts_platform_t` |
-| Stays in `TS_CHARGING` | Supply gate not satisfied; inspect VCAP qualification. F169 first boot waits 60 s provisionally; template fails closed until implemented |
+| Stays in `TS_CHARGING` | Supply gate not satisfied; inspect monitor configuration and VIN/stored-energy qualification. F169 and template ports keep ENABLE low without qualification |
 | Stays in `TS_BOOTING`, then `TS_EVENT_ERROR` / `TS_ERR_TIMEOUT` | `BOOTED` never rose: check `ENABLE`, supply and your `boot_ready()` polarity |
 | Boots but no IMEI | UART TX and RX swapped, or baud rate wrong. It must be 230400 8N1 and needs a crystal-based clock on many MCUs |
 | `ts_bear_send` returns `TS_ERR_NOT_READY` | Still starting up, or the IMEI query is answering. Try again on the next loop |

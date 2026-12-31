@@ -4,7 +4,7 @@ The SDK turns “send this reading” into the modem’s startup, communication 
 
 **Start here:** [run the included sample](../../Telemetry_Station_SDK/docs/GETTING_STARTED.md). Use the tables below when connecting your application to the driver.
 
-Document ID: BEAR-FW-9704 | Revision: P5 (2026-12-22) | Status: Preliminary
+Document ID: BEAR-FW-9704 | Revision: P6 (2026-12-31) | Status: Preliminary
 
 The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetry_Station_SDK), a portable C99 library. This document maps the module's hardware signals to the SDK, so hardware and firmware engineers can work from one reference.
 
@@ -12,13 +12,14 @@ The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetr
 
 | Module signal | SDK platform function (`ts_platform_t`) | What the SDK does |
 |---|---|---|
-| ENABLE | `power_start()`, `power_stop()` | Drives ENABLE high to start, low to stop |
-| BOOTED | `boot_ready()` | Waits for high before enabling the UART. After shutdown, waits for low before allowing a restart |
-| TXD, RXD | `serial_read()`, `serial_write()`, `uart_enable()` | Never blocks. Disables the UART and tri-states its pins when the module is off |
+| VIN and stored energy | `supply_ready()` | Board-specific readiness gate before every ENABLE assertion; VIN remains host-controlled |
+| ENABLE | `power_start()`, `power_stop()` | Drive ENABLE high to start and low to request shutdown; never use these callbacks to switch VIN |
+| BOOTED | `boot_ready()` | Waits for high before enabling the UART, then for low before releasing the UART at shutdown |
+| TXD, RXD | `serial_read()`, `serial_write()`, `uart_enable()` | Nonblocking UART service, 230400 baud 8N1; release the pins only after BOOTED falls during shutdown |
 | (timing) | `millis()` | Drives all timeouts. Wrap-around is handled |
-| TX_ACTIVE, WAKE_IN, WAKE_OUT | Not used by the SDK today | TX_ACTIVE on J1; wake signals reserved on test pads, not supported by the SDK |
+| TX_ACTIVE | Not used by the SDK today | Optional indicator on J1; not a readiness signal |
 
-**Supply qualification (t_VIN).** The SDK does not switch VIN. `ts_bear_start()` enters `TS_CHARGING` when the platform's `supply_ready()` gate is false; ENABLE stays low and UART stays isolated. It boots only after the gate passes, and faults after `TS_CHARGE_TIMEOUT_MS` (120 s default). A NULL gate explicitly requires the application to qualify the supply before every start. The F169 bench port uses a provisional 60 s wait from initialization with VIN already valid and continuously applied; qualify this policy at EVT. See [power management](04_Power_Management.md).
+**Supply qualification (t_VIN).** `ts_bear_start()` enters `TS_CHARGING` when the platform's `supply_ready()` gate is false; ENABLE stays low and UART stays isolated. The gate must represent real VIN and stored-energy readiness before every ENABLE assertion, including repeated starts. Neither elapsed time nor power-good alone qualifies a start. The SDK faults if the gate does not pass by `TS_CHARGE_TIMEOUT_MS` (120 s default, not a hardware limit). A NULL gate in a custom platform delegates qualification to the application before every start; it is not suitable for an unmonitored hardware start. The F169 port never uses a NULL gate: without a board-specific check it always reports not ready. See [power management](04_Power_Management.md).
 
 ## Driver states
 
@@ -31,13 +32,25 @@ The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetr
 | `TS_READY` | Protocol initialized; information query may be pending. Check `ts_bear_can_send()` |
 | `TS_MO_START`, `TS_MO_ACTIVE` | A message is being handed to the modem |
 | `TS_SHUTDOWN_WAIT` | Modem is being commanded inactive |
-| `TS_POWERING_DOWN` | ENABLE low, waiting for BOOTED low |
-| `TS_FAULT` | Error; not proof of power-down. Restart also requires BOOTED low and qualified supply |
+| `TS_POWERING_DOWN` | ENABLE low; UART remains enabled and serviced pending BOOTED low |
+| `TS_FAULT` | Error, not proof of power-down. Follow the fault path below before attempting recovery |
 | `TS_FAULT_HOLD` | ENABLE held while BOOTED is low; continue polling for late boot or use reviewed hardware recovery |
 
-Read the state with `ts_bear_state()`. Only `TS_EVENT_STOPPED` confirms ENABLE and BOOTED low. VIN and capacitor-backed rails may remain energized.
+Read the state with `ts_bear_state()`. Use `TS_EVENT_STOPPED`, not a state value alone, to confirm that the SDK completed the stop sequence with ENABLE and BOOTED low. VIN and capacitor-backed rails may remain energized.
 
-During `TS_POWERING_DOWN`, the SDK has disabled the UART and does not process serial traffic. Compatibility of this behavior with the current modem shutdown requirements remains unverified; review and test it before hardware operation.
+The shutdown poll checks BOOTED before checking the software deadline. If the poll sees BOOTED low when the deadline is due, it can complete normally if no fault has already been recorded and no message is incomplete. If it first detects a timeout with BOOTED still high, the SDK reports `TS_FAULT` and keeps servicing the UART. Continue polling: restart stays blocked until a poll observes BOOTED low and isolates the UART. That late low does not clear the fault or emit `TS_EVENT_STOPPED`.
+
+While BOOTED is high after ENABLE falls, the SDK continues to read serial input within its poll budget, including messages split across polls. It accepts an unsolicited SIM status notification without replying. It does not answer shutdown requests. The following prevent `TS_EVENT_STOPPED` for that cycle:
+
+| Shutdown input | Error `detail` |
+|---|---|
+| Any other complete protocol message | `TS_ERR_UNSUPPORTED` |
+| Invalid or oversized message, or one still incomplete when BOOTED falls | `TS_ERR_PROTOCOL` |
+| Serial read error | `TS_ERR_IO` |
+
+Only the first input error is reported. Shutdown protocol compatibility remains unverified; verify any required shutdown-time exchanges before modem operation.
+
+After a boot timeout in `TS_FAULT_HOLD`, keep polling without interrupting VIN: the SDK holds ENABLE high until a late BOOTED high, then enables UART service and begins shutdown. Follow the approved hardware recovery procedure if boot never completes.
 
 ## Events
 
@@ -47,10 +60,10 @@ During `TS_POWERING_DOWN`, the SDK has disabled the UART and does not process se
 | `TS_EVENT_IMEI` | IMEI available via `ts_bear_imei()` | Print with `ts_activation_text()` to start activation |
 | `TS_EVENT_SIGNAL` | Signal bars available | Commissioning and antenna checks |
 | `TS_EVENT_MO_ACCEPTED` | Modem queued the message | Not delivery |
-| `TS_EVENT_MO_DELIVERED` | Iridium confirmed receipt | Safe to shut down the module |
+| `TS_EVENT_MO_DELIVERED` | Iridium confirmed receipt | Application may request orderly shutdown |
 | `TS_EVENT_MO_FAILED` | Send failed. The outcome may be unknown | Application decides whether to resend |
 | `TS_EVENT_MT_RECEIVED`, `TS_EVENT_MT_DROPPED` | Incoming message arrived or was rejected | Optional receive support |
-| `TS_EVENT_STOPPED` | Shutdown handshake complete | Safe to remove VIN |
+| `TS_EVENT_STOPPED` | Normal SDK stop completed with ENABLE and BOOTED low | Permits planned VIN removal on qualified hardware; not proof of discharge |
 | `TS_EVENT_ERROR` | Fault | Check `detail` for the cause |
 
 ## Typical duty-cycled application
@@ -58,8 +71,9 @@ During `TS_POWERING_DOWN`, the SDK has disabled the UART and does not process se
 A battery application can reduce idle consumption by starting the modem only for a report. Measure the resulting energy use on hardware. The reference application defaults to one checkout; a positive report interval enables repeated cycles in [`examples/msp430f169/main.c`](../../Telemetry_Station_SDK/examples/msp430f169/main.c):
 
 ```text
-SLEEPING --(report interval elapsed)--> WORKING --(delivered or failed)--> FINISHING --(TS_OFF)--> SLEEPING
- ts_bear_start()                          ts_bear_send()                    ts_bear_shutdown()
+SLEEPING --(report due; start and qualify supply)--> WORKING
+WORKING  --(delivery or send failure; request shutdown)--> FINISHING
+FINISHING --(TS_EVENT_STOPPED)--> SLEEPING
 ```
 
 ```c
@@ -87,7 +101,7 @@ When the modem reaches `TS_READY` the SDK queries its IMEI (`TS_QUERY_IMEI_ON_RE
 | `TS_CHARGE_TIMEOUT_MS` | Software supply-qualification timeout, 120 s |
 | `TS_BOOT_TIMEOUT_MS` | Software boot timeout after ENABLE, 30 s |
 | `TS_SHUTDOWN_TIMEOUT_MS` | Software shutdown timeout after ENABLE low, 30 s |
-| `TS_F169_CHARGE_WAIT_MS` | Provisional F169 bench wait, 60 s; requires EVT validation |
+| `TS_F169_SUPPLY_READY_FN` | F169 example only: name of a board-specific, nonblocking supply readiness callback; when unset ENABLE stays low |
 | `TS_ENABLE_MT` | Receive support. Disable it to save RAM |
 | `TS_LINE_CAP` | Serial line buffer size |
 | `TS_F169_WATCHDOG` | F169 port only. Enables the hardware watchdog (needs a 32.768 kHz crystal) |
@@ -110,8 +124,8 @@ MCU compatibility depends on meeting the module's released electrical/timing lim
 
 | Item | Status |
 |---|---|
-| Driver against a simulated modem | Passing in CI, with strict warnings and sanitizers |
-| Driver against BEAR Module EVT hardware | Planned at G2; schedule **[Pending decision]** |
-| MSP430F169 port on target | Validation target; BEAR EVT validation is at G2 |
+| Driver shutdown behavior | Registered host tests and the line and branch coverage gate, with documented waivers, passed with receive support enabled and disabled (2026-12-31). This is software evidence only; physical shutdown and modem protocol compatibility remain open |
+| Driver against BEAR Module EVT hardware | Planned at G2 after applicable test holds are lifted; schedule **[Pending decision]** |
+| MSP430F169 port on target | UART accuracy, service latency, electrical compatibility and full startup/shutdown behavior remain unqualified |
 
 **Next:** [implement or review your platform adapter](../../Telemetry_Station_SDK/docs/PORTING.md), then test it with the included sample.

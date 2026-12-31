@@ -8,7 +8,13 @@ Telemetry Station SDK follows [semantic versioning](https://semver.org). Before 
 
 ## Unreleased
 
+### Shutdown safety
+- Keep UART enabled and poll it after ENABLE falls until BOOTED falls; retain polling after timeout and refuse restart until shutdown observation completes.
+- Recognize unsolicited `simStatus` during shutdown without responding; fail closed on unsupported requests or damaged frames. Shutdown-request responses and modem qualification remain outstanding.
+- Add optional software-TX cancellation to the platform interface and implement it for F169. Rebuild all objects and zero-initialize platform structs.
+
 ### Hardware readiness
+- Aligned the F169 checkout with Rev A J1 wiring. Removed the timer-only F169 power gate; the reference image now holds ENABLE low without a board-specific supply monitor and rechecks readiness before every start.
 - Deferred the removable modem socket. Added supply protection to the engineering design; it is untested, and assembly-mapping confirmation remains open.
 - Clarified that Rev A is not released for PCBA production and that an Iridium 9602 host integration requires separate compatibility and power qualification.
 - Corrected the preliminary ideal charge-time calculation to include feedback-divider and current-set resistor tolerances. No startup delay is validated.

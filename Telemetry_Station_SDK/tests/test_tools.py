@@ -1,4 +1,5 @@
 import copy,hashlib,importlib.util,json,subprocess,sys,tempfile,unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
@@ -6,6 +7,43 @@ def module(name):
  s=importlib.util.spec_from_file_location(name,ROOT/'tools'/f'{name}.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 build=module('build_f169');production=module('production_record');sample=module('decode_sample')
 class Tests(unittest.TestCase):
+ def test_bear_connector(self):
+  expected = ['VIN_RAW', 'VIN_RAW', 'GND', 'GND', '/Host_Interface/HOST_ENABLE',
+              '/Host_Interface/HOST_BOOTED', '/Host_Interface/HOST_TXD',
+              '/Host_Interface/HOST_RXD', '/Host_Interface/HOST_TX_ACTIVE',
+              'unconnected-(J1-NC-Pad10)']
+  with tempfile.TemporaryDirectory() as d:
+   path = Path(d)/'board.xml'
+   def check(names, omit_peer=None):
+    root = ET.Element('export')
+    nets = ET.SubElement(root, 'nets')
+    for pin, name in enumerate(names, 1):
+     net = ET.SubElement(nets, 'net', name=name)
+     nc = name.startswith('unconnected-(')
+     ET.SubElement(net, 'node', ref='J1', pin=str(pin),
+                   pintype='passive+no_connect' if nc else 'passive')
+     if not nc and pin != omit_peer:
+      ET.SubElement(net, 'node', ref='U1', pin=str(pin))
+    ET.ElementTree(root).write(path)
+    return subprocess.run([sys.executable, str(ROOT/'tools/check_bear_connector.py'),
+                           str(path)], text=True, capture_output=True)
+   result = check(expected)
+   self.assertEqual(result.returncode, 0, result.stderr)
+   self.assertIn('hardware approval are not checked', result.stdout)
+   swapped = expected.copy()
+   swapped[6], swapped[7] = swapped[7], swapped[6]
+   result = check(swapped)
+   self.assertEqual(result.returncode, 1)
+   self.assertIn('J1.7: expected HOST_TXD, found HOST_RXD', result.stderr)
+   result = check(expected[:-1] + ['HOST_SUPPLY_READY'])
+   self.assertEqual(result.returncode, 1)
+   self.assertIn('J1.10: expected NC, found HOST_SUPPLY_READY', result.stderr)
+   result = check(expected, omit_peer=5)
+   self.assertEqual(result.returncode, 1)
+   self.assertIn('J1.5: expected HOST_ENABLE, found HOST_ENABLE (no connection beyond J1)',
+                 result.stderr)
+   self.assertEqual(check(expected[:-1]).returncode, 1)
+   self.assertEqual(check([]).returncode, 2)
  def test_order(self):
   import json
   o=json.loads((ROOT/'orders/bench.json').read_text());build.validate(o)

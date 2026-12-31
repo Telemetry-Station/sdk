@@ -44,7 +44,7 @@ Use the [complete host demo](examples/host/simulated_demo.c) to learn the API an
 
 The application initializes the driver, starts it, polls every 1 ms in the reference configuration, submits a payload when `ts_bear_can_send()` is true, waits for delivery, and requests shutdown. Only `TS_EVENT_STOPPED` confirms the shutdown handshake. Errors require continued polling and the documented recovery policy.
 
-The F169 bench order and default CCS project run **one checkout per startup**. Topic zero reads the module ID without sending. With a valid assigned topic, that checkout sends one sample. Repeats require an explicit positive interval; see [configuration](#configuration).
+The F169 bench order and default CCS project run **one checkout attempt per startup** but keep ENABLE low without a [qualified supply monitor](docs/PORTING.md). Once qualified, topic zero reads the module ID without sending; with a valid assigned topic, the checkout sends one sample. Repeats require an explicit positive interval; see [configuration](#configuration).
 
 ## Layout
 

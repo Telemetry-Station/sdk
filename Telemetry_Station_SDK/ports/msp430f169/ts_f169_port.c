@@ -8,13 +8,13 @@
  */
 
 #define RING_MASK (TS_F169_RING_SIZE - 1u)
+#define UART_PINS (TS_F169_MODEM_TX_BIT | TS_F169_MODEM_RX_BIT)
 
 #if TS_F169_RING_SIZE < 2u || (TS_F169_RING_SIZE & RING_MASK) || TS_F169_RING_SIZE > 256u
 #error TS_F169_RING_SIZE must be a power of two no larger than 256
 #endif
 
 static volatile uint32_t tick_ms;
-static bool supply_qualified;
 
 /* Single producer, single consumer rings. */
 static volatile uint8_t rx_ring[TS_F169_RING_SIZE];
@@ -22,6 +22,8 @@ static volatile uint8_t rx_head, rx_tail;
 static volatile uint8_t rx_overflow;
 static volatile uint8_t tx_ring[TS_F169_RING_SIZE];
 static volatile uint8_t tx_head, tx_tail;
+
+static void port_uart_enable(void *user, bool enable);
 
 bool ts_f169_init(void)
 {
@@ -38,10 +40,7 @@ bool ts_f169_init(void)
     TS_F169_ENABLE_OUT &= (unsigned char)~TS_F169_ENABLE_BIT;
     TS_F169_ENABLE_DIR |= TS_F169_ENABLE_BIT;
     TS_F169_BOOTED_DIR &= (unsigned char)~TS_F169_BOOTED_BIT;
-    P3SEL &= (unsigned char)~(BIT6 | BIT7);
-    P3DIR &= (unsigned char)~(BIT6 | BIT7);
-    IE2 &= (unsigned char)~(URXIE1 | UTXIE1);
-    U1CTL |= SWRST;
+    port_uart_enable(NULL, false);
 
     /* MCLK and SMCLK from the 8 MHz XT2 crystal. */
     BCSCTL1 &= (uint8_t)~XT2OFF;
@@ -53,7 +52,6 @@ bool ts_f169_init(void)
     BCSCTL2 = SELM_2 | SELS;
 
     tick_ms = 0;
-    supply_qualified = false;
 
     /* Timer_A: 8 MHz / 8 = 1 MHz, so 1000 counts = 1 ms. */
     TACTL = TASSEL_2 | ID_3 | TACLR;
@@ -61,9 +59,6 @@ bool ts_f169_init(void)
     TACCTL0 = CCIE;
     TACTL |= MC_1;
 
-    TS_F169_ENABLE_OUT &= (unsigned char)~TS_F169_ENABLE_BIT;
-    TS_F169_ENABLE_DIR |= TS_F169_ENABLE_BIT;
-    TS_F169_BOOTED_DIR &= (unsigned char)~TS_F169_BOOTED_BIT;
     return true;
 }
 
@@ -91,14 +86,11 @@ static void port_uart_enable(void *user, bool enable)
     IE2 &= (unsigned char)~(URXIE1 | UTXIE1);
     U1CTL |= SWRST;
     if (!enable) {
-        /* Both UART pins become inputs so the modem is never back-powered. */
-        P3SEL &= (unsigned char)~(BIT6 | BIT7);
-        P3DIR &= (unsigned char)~(BIT6 | BIT7);
+        /* Set direction first so deselecting USART1 does not drive GPIO. */
+        P3DIR &= (unsigned char)~UART_PINS;
+        P3SEL &= (unsigned char)~UART_PINS;
         return;
     }
-    P3SEL |= BIT6 | BIT7;
-    P3DIR |= BIT6;
-    P3DIR &= (unsigned char)~BIT7;
 
     /* 8N1 at 230400 baud from 8 MHz: divider 34.72 = 34 plus modulation. */
     U1CTL = CHAR | SWRST;
@@ -111,6 +103,9 @@ static void port_uart_enable(void *user, bool enable)
 
     rx_head = rx_tail = rx_overflow = 0;
     tx_head = tx_tail = 0;
+    P3SEL |= UART_PINS;
+    P3DIR &= (unsigned char)~TS_F169_MODEM_RX_BIT;
+    P3DIR |= TS_F169_MODEM_TX_BIT;
     IE2 |= URXIE1;
 }
 
@@ -141,11 +136,17 @@ static int16_t port_serial_write(void *user, const uint8_t *src, size_t length)
     return (int16_t)count;
 }
 
-static bool port_supply_ready(void *user)
+static void port_serial_abort_tx(void *user)
 {
-    if (port_millis(user) >= TS_F169_CHARGE_WAIT_MS) supply_qualified = true;
-    return supply_qualified; /* Remains qualified across tick wrap; VIN stays on. */
+    unsigned int interrupts_were_on = __get_SR_register() & GIE;
+    (void)user;
+    __disable_interrupt();
+    IE2 &= (unsigned char)~UTXIE1;
+    tx_head = tx_tail = 0;
+    if (interrupts_were_on) __enable_interrupt();
 }
+
+static bool supply_unconfigured(void *user) { (void)user; return false; }
 
 static bool port_power_start(void *user)
 {
@@ -166,18 +167,24 @@ static bool port_boot_ready(void *user)
     return (TS_F169_BOOTED_IN & TS_F169_BOOTED_BIT) != 0;
 }
 
-ts_platform_t ts_f169_platform(void)
+ts_platform_t ts_f169_platform_with_supply(bool (*supply_ready)(void *user))
 {
     ts_platform_t port = {0};
     port.serial_read = port_serial_read;
     port.serial_write = port_serial_write;
+    port.serial_abort_tx = port_serial_abort_tx;
     port.millis = port_millis;
     port.power_start = port_power_start;
     port.power_stop = port_power_stop;
     port.uart_enable = port_uart_enable;
     port.boot_ready = port_boot_ready;
-    port.supply_ready = port_supply_ready;
+    port.supply_ready = supply_ready ? supply_ready : supply_unconfigured;
     return port;
+}
+
+ts_platform_t ts_f169_platform(void)
+{
+    return ts_f169_platform_with_supply(NULL);
 }
 
 /* ---- Interrupt handlers ---- */

@@ -7,17 +7,23 @@
 static sim_modem_t modem;
 static ts_bear9704_t bear;
 static ts_platform_t base;
-static bool uart, supply_ok=true;
+static bool uart, supply_ok=true, enable;
 static unsigned starts, stops, order_errors;
+static bool overread, drop_booted_after_read;
 static bool charged;
 static bool supply_ready(void *u) { (void)u; return charged; }
-static void uart_enable(void *u,bool on) { if(on && !modem.booted) ++order_errors; uart=on; base.uart_enable(u,on); }
-static bool power_start(void *u) { ++starts; if(!supply_ok)return false; return base.power_start(u); }
-static void power_stop(void *u) { if(uart)++order_errors; ++stops; base.power_stop(u); }
+static int16_t serial_read(void *u,uint8_t *dst,size_t cap) {
+ int16_t n=overread ? 2 : base.serial_read(u,dst,cap);
+ if(n==1 && drop_booted_after_read) modem.booted=false;
+ return n;
+}
+static void uart_enable(void *u,bool on) { if(on && !modem.booted) ++order_errors; if(!on && uart && modem.booted && !enable) ++order_errors; uart=on; base.uart_enable(u,on); }
+static bool power_start(void *u) { ++starts; if(!supply_ok)return false; enable=true; return base.power_start(u); }
+static void power_stop(void *u) { if(modem.booted && !uart)++order_errors; enable=false; ++stops; base.power_stop(u); }
 static int init(void) {
  ts_platform_t p; sim_init(&modem);base=sim_platform(&modem);p=base;
- p.uart_enable=uart_enable;p.power_start=power_start;p.power_stop=power_stop;
- uart=false;starts=stops=order_errors=0;supply_ok=true;
+ p.uart_enable=uart_enable;p.power_start=power_start;p.power_stop=power_stop;p.serial_read=serial_read;
+ uart=enable=overread=drop_booted_after_read=false;starts=stops=order_errors=0;supply_ok=true;
  CHECK(ts_bear_init(&bear,&p,sim_on_event,&modem)==TS_OK);return 0;
 }
 static int ready(void) { CHECK(!init());CHECK(ts_bear_start(&bear)==TS_OK);modem.booted=true;sim_run(&bear,&modem,3000);CHECK(ts_bear_is_ready(&bear));return 0; }
@@ -42,9 +48,122 @@ int main(int argc,char **argv) {
   memcpy(log,modem.sent_log,sizeof log);sim_run(&bear,&modem,10000);CHECK(!memcmp(log,modem.sent_log,sizeof log));
  } else if(!strcmp(name,"shutdown_order")) {
   CHECK(!ready());modem.hold_booted=true;CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
-  CHECK(strstr(modem.sent_log,"\"state\":\"inactive\""));CHECK(!uart && stops==1 && !order_errors);
+  CHECK(strstr(modem.sent_log,"\"state\":\"inactive\""));CHECK(uart && !enable && stops==1 && !order_errors);
+  sim_queue(&modem,"\n\x11\x13");sim_run(&bear,&modem,2);CHECK(!sim_saw(&modem,TS_EVENT_ERROR));
+  sim_queue(&modem,"299 simStatus {\"card_present\":true,\n");
+  sim_run(&bear,&modem,2);CHECK(!sim_saw(&modem,TS_EVENT_ERROR));
+  sim_queue(&modem,"\"sim_connected\":false,\"iccid\":\"\"}\r");
+  sim_run(&bear,&modem,2);CHECK(!sim_saw(&modem,TS_EVENT_ERROR));
   CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));CHECK(ts_bear_start(&bear)==TS_ERR_BUSY);
-  modem.booted=false;sim_run(&bear,&modem,2);CHECK(sim_saw(&modem,TS_EVENT_STOPPED));
+  modem.booted=false;sim_run(&bear,&modem,2);CHECK(!uart && sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_unhandled")) {
+  char log[sizeof modem.sent_log];CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  CHECK(uart && !enable && modem.booted);strcpy(log,modem.sent_log);
+  sim_queue(&modem,"299 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r");
+  sim_run(&bear,&modem,20);CHECK(uart && !strcmp(log,modem.sent_log));
+  CHECK(sim_saw(&modem,TS_EVENT_ERROR) && modem.last_detail==TS_ERR_UNSUPPORTED);
+  CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));
+  sim_queue(&modem,"partial");sim_run(&bear,&modem,2);
+  modem.booted=false;sim_run(&bear,&modem,2);
+  CHECK(!uart && ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  /* The driver must bound work per poll even if the modem never sends CR. */
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  {
+   char incoming[TS_POLL_BYTE_BUDGET+2u];
+   memset(incoming,'x',sizeof incoming-1u);incoming[sizeof incoming-1u]='\0';
+   sim_queue(&modem,incoming);sim_run(&bear,&modem,1);
+   CHECK(modem.reply_pos==TS_POLL_BYTE_BUDGET && uart && !enable);
+   CHECK(!sim_saw(&modem,TS_EVENT_ERROR) && !sim_saw(&modem,TS_EVENT_STOPPED));
+   sim_run(&bear,&modem,1);
+   CHECK(modem.reply_pos==0u && modem.reply_len==0u);
+  }
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(!uart && ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  /* BOOTED may fall between byte reads; stop draining and release the UART. */
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  sim_queue(&modem,"ab");drop_booted_after_read=true;sim_run(&bear,&modem,1);
+  CHECK(modem.reply_pos==1u && !uart && ts_bear_state(&bear)==TS_FAULT);
+  CHECK(modem.last_detail==TS_ERR_PROTOCOL && !sim_saw(&modem,TS_EVENT_STOPPED));
+  /* Broken framing and overlong input fail closed but continue draining. */
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  sim_queue(&modem,"bad frame\r");sim_run(&bear,&modem,2);
+  CHECK(modem.last_detail==TS_ERR_PROTOCOL && uart);
+  sim_queue(&modem,"more\r");sim_run(&bear,&modem,2);
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  sim_queue(&modem,"200 simStatus {}\r");sim_run(&bear,&modem,2);
+  CHECK(modem.last_detail==TS_ERR_UNSUPPORTED && uart);
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  {
+   unsigned i;
+   for(i=0;i<TS_LINE_CAP/32u+1u;i++) {
+    sim_queue(&modem,"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");sim_run(&bear,&modem,1);
+   }
+  }
+  CHECK(modem.last_detail==TS_ERR_PROTOCOL && uart);
+  sim_queue(&modem,"discarded\r");sim_run(&bear,&modem,1);
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  modem.reply[0]=0;modem.reply[1]='\r';modem.reply_len=2;modem.reply_pos=0;
+  sim_run(&bear,&modem,1);CHECK(modem.last_detail==TS_ERR_PROTOCOL && uart);
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_read_error")) {
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  modem.read_error=1;sim_run(&bear,&modem,10);
+  CHECK(uart && !enable && modem.last_detail==TS_ERR_IO && !sim_saw(&modem,TS_EVENT_STOPPED));
+  modem.read_error=0;modem.booted=false;sim_run(&bear,&modem,2);
+  CHECK(!uart && ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  overread=true;sim_run(&bear,&modem,2);
+  CHECK(uart && modem.last_detail==TS_ERR_IO && !sim_saw(&modem,TS_EVENT_STOPPED));
+  overread=false;modem.booted=false;sim_run(&bear,&modem,2);
+  CHECK(!uart && ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_timeout_late")) {
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,(int)TS_SHUTDOWN_TIMEOUT_MS+100);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && uart && !enable);
+  CHECK(modem.last_detail==TS_ERR_TIMEOUT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(ts_bear_start(&bear)==TS_ERR_BUSY);
+  modem.booted=false;CHECK(ts_bear_start(&bear)==TS_ERR_BUSY);
+  sim_run(&bear,&modem,2);CHECK(!uart && ts_bear_state(&bear)==TS_FAULT);
+  CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_bad_ack")) {
+  CHECK(!ready());sim_override(&modem,"PUT operationalState","200 operationalState {\"state\":\"active\"}\r");
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(modem.last_detail==TS_ERR_PROTOCOL);
+  CHECK(!ready());sim_override(&modem,"PUT operationalState","200 operationalState {}\r");
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && modem.last_detail==TS_ERR_PROTOCOL);
+  CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_early_ack")) {
+  CHECK(!ready());CHECK(ts_bear_shutdown(&bear)==TS_OK);
+  sim_queue(&modem,"200 operationalState {\"state\":\"inactive\"}\r");
+  sim_run(&bear,&modem,100);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && modem.last_detail==TS_ERR_PROTOCOL);
+  CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));
+ } else if(!strcmp(name,"shutdown_fault_hold")) {
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_request_signal(&bear)==TS_OK);modem.write_error=1;
+  sim_run(&bear,&modem,10);
+  CHECK(ts_bear_state(&bear)==TS_POWERING_DOWN && uart && !enable && !order_errors);
+  CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));modem.write_error=0;
+  modem.booted=false;sim_run(&bear,&modem,2);
+  CHECK(!uart && ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
  } else if(!strcmp(name,"power_cycles")) {
   unsigned i;CHECK(!init());for(i=0;i<100;i++) {
    modem.sent_log[0]=0;modem.event_count=0;CHECK(ts_bear_start(&bear)==TS_OK);modem.booted=true;
