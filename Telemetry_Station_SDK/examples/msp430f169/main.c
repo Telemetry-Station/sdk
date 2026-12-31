@@ -112,7 +112,7 @@ int main(void)
         ts_bear_poll(&bear);
         now = port.millis(port.user);
         if (!bear_checkout_running(&checkout) &&
-            (!started || (REPORT_INTERVAL_MS > 0 && now - last_start >= REPORT_INTERVAL_MS))) {
+            (!started || (config.interval_ms > 0 && now - last_start >= config.interval_ms))) {
             size_t length = next_payload(&reading, payload, sizeof payload);
             (void)bear_checkout_begin(&checkout, now, length ? payload : NULL, length);
             started = true;
