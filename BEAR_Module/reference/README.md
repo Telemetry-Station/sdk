@@ -8,7 +8,7 @@ Start with the guided setup to connect BEAR and send your first reading. These r
 |---|---|
 | [SDK](../../Telemetry_Station_SDK/README.md) | Add messaging to your firmware |
 | [Payload Optimizer](https://telemetrystation.com/payload-optimizer) | Change the sample message fields after the first delivery works |
-| [Public hardware references](../hardware/README.md) | Review signals, physical fit and component functions |
+| [Hardware interface](../docs/03_Hardware_Interface.md) | Review preliminary host signals and integration constraints |
 | Iridium 9704 technical documentation | Review modem requirements; obtain from Iridium under its access and licensing terms |
 
 Unverified limits remain marked pending in the relevant document. Obtain vendor documentation directly from its publisher under the applicable terms.

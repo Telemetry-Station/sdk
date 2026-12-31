@@ -4,6 +4,8 @@ BEAR includes power conditioning and stored energy for modem transmit bursts.
 The host must qualify stored energy before startup and follow the shutdown
 handshake. Stored energy may remain after VIN is removed.
 
+**Design hold:** the Rev A supply has not been shown adequate for modem transient loads. Do not fit or operate the modem on this design until the power path has been reviewed or redesigned and physically verified.
+
 Document ID: BEAR-PM-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
 
 ## What power management means
@@ -13,9 +15,9 @@ The host remains responsible for the readiness and sequencing rules below.
 
 ## What it means for your design
 
-- Supply regulated **5.0 V ±5% (4.75–5.25 V)**, with at least **0.5 A**
-  source capability. These are preliminary design values; total input current
-  and burst margin require engineering validation.
+- The preliminary input target is **5.0 V ±5% (4.75–5.25 V)**. A 0.5 A
+  source was an earlier design assumption, not a qualified minimum: total input
+  current, transients and burst margin require engineering validation.
 - Keep ENABLE low until VIN and stored energy are qualified. The Rev A host
   connector does not expose a qualified energy-ready output. Charger input
   power-good alone is not evidence that stored energy is ready.
@@ -36,11 +38,11 @@ The host remains responsible for the readiness and sequencing rules below.
 
 ## Source and operating considerations
 
-The recommended source range is not permission to exceed absolute ratings.
-Reverse-polarity and transient protections do not eliminate the need for
-appropriate supply protection. Confirm the preliminary ratings in the
-[datasheet](../datasheet/BEAR-9704_Datasheet.md) and do not assume an
-unqualified lower-current source is sufficient.
+The preliminary source target is not a qualified operating range or an
+absolute rating. Reverse-polarity and transient protection behavior has not
+been qualified; appropriate source protection and complete fault-path review
+remain necessary. See the [datasheet](../datasheet/BEAR-9704_Datasheet.md);
+do not assume any source current capability is sufficient without validation.
 
 The SDK can start the module before a report and shut it down after a confirmed
 send. Power use and delivery time depend on installation, coverage and actual

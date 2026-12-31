@@ -76,6 +76,6 @@ For planning a unit test workflow, the SDK's [record consistency checker](../../
 |---|---|
 | Export classification (ECCN, HS code) | Classification to be determined and published with ordering information **[Pending decision]** |
 | Warranty | None. Modules are sold as-is under the [Telemetry Station Terms](https://telemetrystation.com/terms#hardware-warranty) |
-| Integration documentation | Use the [hardware index](../hardware/README.md) for available interface and mechanical information |
+| Integration documentation | Use the [hardware interface](03_Hardware_Interface.md) and [mechanical guide](08_Mechanical_and_Environmental.md) for preliminary information |
 
 **Next:** [check the release criteria](../RD_CHECKLIST.md) and request the evidence needed for your market.

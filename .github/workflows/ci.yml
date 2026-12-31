@@ -5,6 +5,15 @@ on:
   pull_request:
 
 jobs:
+  public-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Screen tracked hardware asset filenames
+        run: |
+          python3 -m unittest discover -s tools -p 'test_check_public_assets.py'
+          python3 tools/check_public_assets.py
+
   sdk:
     runs-on: ubuntu-latest
     strategy:

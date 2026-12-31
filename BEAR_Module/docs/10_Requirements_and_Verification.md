@@ -26,8 +26,8 @@ Each requirement has an ID, a verification method (**T**est, **I**nspection, **A
 | BEAR-REQ-010 | The module shall start only when ENABLE is asserted | T | Defined |
 | BEAR-REQ-011 | The module shall complete the boot and shutdown handshake using ENABLE and BOOTED | T | Defined |
 | BEAR-REQ-012 | The host interface shall support documented powered-off and high-impedance host conditions | T | Partially addressed: default-state resistors and buffer Ioff at V_CC = 0 V. Powered BEAR outputs can inject into an unpowered host; verify host limits or add isolation at EVT |
-| BEAR-REQ-013 | The module shall accept the published regulated DC input range | T | Designed (Rev A): 5.0 V ±5 %, ≥ 0.5 A source; verify at EVT/DVT |
-| BEAR-REQ-014 | The module shall support transmit bursts without host supply collapse | T/A | Designed (Rev A); burst margin requires EVT measurement |
+| BEAR-REQ-013 | The module shall accept the published regulated DC input range | T | Preliminary 5.0 V ±5 % design target; source current and input transients remain unqualified |
+| BEAR-REQ-014 | The module shall support transmit bursts without host supply collapse | T/A | **Not demonstrated:** supply needs analysis or redesign against current modem requirements and physical verification before modem operation |
 | BEAR-REQ-015 | Disabled-state quiescent current shall be characterized and specified | T | Rev A test limit < 5 mA; final limit **[Pending decision]** after EVT measurement |
 | BEAR-REQ-016 | The host shall qualify stored energy before asserting ENABLE; PG alone shall not authorize startup | T/A | SDK charge gate tested in host models. VCAP threshold, hysteresis and worst-case charge interval remain EVT release gates; 60 s F169 bench delay is provisional |
 

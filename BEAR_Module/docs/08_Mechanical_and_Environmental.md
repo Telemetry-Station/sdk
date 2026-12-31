@@ -29,7 +29,7 @@ Mechanical deliverables published at release:
 | Host-side mating part | Molex 43025-1000 housing with 43030-0007 crimp terminals (cable connection; no host PCB footprint needed) |
 | Keep-out areas for antenna and heat | Antenna: clear sky view; RF-exposure distances pending regulatory review. Heat: U2 charger runs warm during the first charge; thermal data at EVT |
 
-See [`hardware/mechanical/`](../hardware/mechanical/README.md).
+Request approved customer drawings through [support](11_Ordering_and_Support.md).
 
 ## Environmental
 

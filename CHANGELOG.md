@@ -8,7 +8,15 @@ Telemetry Station SDK follows [semantic versioning](https://semver.org). Before 
 
 ## Unreleased
 
+### Hardware readiness
+- Deferred the removable modem socket. Added supply protection to the engineering design; it is untested, and assembly-mapping confirmation remains open.
+- Clarified that Rev A is not released for PCBA production and that an Iridium 9602 host integration requires separate compatibility and power qualification.
+- Corrected the preliminary ideal charge-time calculation to include feedback-divider and current-set resistor tolerances. No startup delay is validated.
+- Placed modem assembly on hold pending power-transient review or redesign; the historical assumed current envelope does not qualify the design.
+
 ### Transport interfaces and publication boundary
+- Removed the preliminary hardware product PDF from the current SDK tree; this does not remove copies from Git history.
+- Removed the separate hardware asset folder from the SDK; customer-facing integration guidance remains in the product documentation.
 - Added an optional transport interface and BEAR 9704 adapter while retaining the existing driver and MSP430F169 firmware APIs.
 - Added explicitly unsupported 9602, 9603 and proposed 9604/LTE-M scaffolding and integration outlines; no new modem or network is validated.
 - Narrowed current BEAR hardware documentation to customer integration and safety information. Earlier public versions and the separate board repository remain outside this change.

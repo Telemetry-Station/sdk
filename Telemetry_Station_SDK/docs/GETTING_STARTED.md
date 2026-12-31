@@ -111,7 +111,13 @@ For a Windows multi-configuration build, run `build\Debug\simulated_demo.exe` in
 
 ## 4. Check a BEAR Module on an MSP430F169
 
-**Engineering setup; not a beginner kit.** The F169 example checks the connection and prints a result for each step. With the topic left at zero, it reads the module ID and skips sending; no airtime activation is needed for that checkout. It does not establish electrical safety or production readiness.
+**Engineering setup; not a beginner kit.** Modem operation on the current Rev A
+design is on hold until its power path, startup readiness, shutdown behavior
+and assembly have been qualified. Do not fit or operate U1 using this example.
+The F169 example checks the connection and prints a result for each step; it
+does not establish electrical safety or production readiness. With the topic
+left at zero, it reads the module ID and skips sending; no airtime activation
+is needed for that checkout after the hold is resolved.
 
 Have an embedded engineer prepare these before proceeding:
 
@@ -120,7 +126,7 @@ Have an embedded engineer prepare these before proceeding:
 | BEAR Module 9704 engineering unit and its supplied setup procedure | The actual satellite radio and revision-specific power checks |
 | MSP430F169 host board with an 8 MHz XT2 crystal | Runs the supplied reference firmware; a different MSP430 is not a drop-in replacement |
 | Compatible programming probe and TI MSP430 compiler | Loads the firmware; a USB serial cable does not program this MCU |
-| Regulated 5 V supply rated for at least 0.5 A, mating cable, and antenna | Powers and connects the module; confirm compatibility before applying power |
+| Qualified supply, mating cable, and antenna | Supply current, wiring and compatibility must be established for the approved unit before applying power |
 | USB-to-serial adapter with compatible logic levels and a terminal program | Shows the checkout results on your computer |
 
 A complete validated shopping list, labeled cable kit and tested toolchain installation walkthrough are release requirements, not currently supplied products.
@@ -136,7 +142,7 @@ A complete validated shopping list, labeled cable kit and tested toolchain insta
    | P3.4 (USART0 TX) | USB serial adapter RX (console) |
    | GND | J1 pins 3 and 4, and adapter ground |
 
-   Connect a regulated 5 V ±5%, ≥0.5 A source to J1 pins 1 and 2 and a suitable Iridium antenna to J2. J1 pin 9 is optional TX_ACTIVE; pin 10 is NC. Confirm connector orientation using the hardware drawing. You also need an 8 MHz XT2 crystal and compatible host inputs, including when the host is unpowered.
+   After the hardware hold is resolved, connect the supply and a suitable Iridium antenna according to the approved unit-specific procedure. J1 pin 9 is optional TX_ACTIVE; pin 10 is NC. Confirm connector orientation using the hardware drawing. You also need an 8 MHz XT2 crystal and compatible host inputs, including when the host is unpowered.
 
    Apply VIN with ENABLE low before MCU initialization. Qualify stored energy using the engineering unit’s supplied test procedure. The F169 port waits 60 s from initialization before ENABLE, a provisional bench policy requiring EVT validation; PG is not charge-ready. Keep VIN applied between cycles. See [power requirements](../../BEAR_Module/docs/04_Power_Management.md).
 2. **Build and flash.** In CCS, import [`ccs/bear9704_sdk_msp430f169.projectspec`](../ccs/bear9704_sdk_msp430f169.projectspec), build, and flash. From the command line, `python3 tools/build_f169.py --order orders/bench.json` builds an image with the console enabled. It does not flash the board; program the generated `firmware.out` with your probe.

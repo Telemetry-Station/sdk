@@ -8,6 +8,14 @@ The satellite connection for your remote sensor. BEAR combines an Iridium 9704 m
 
 The Rev A board design is in review. It has not yet been built, physically validated or certified. Published electrical values are preliminary design values. The SDK is alpha, with computer tests and an MSP430F169 reference integration.
 
+The modem power design remains on hold pending transient-current review and redesign or verification. A first board-only assembly is not a functional or qualified BEAR module.
+
+The removable modem socket is deferred and is not implemented in the current
+design, which uses a solder-down modem footprint. Supply protection has been added to
+the design but is untested; assembly checks and qualification remain open.
+
+The 9704 module is not a drop-in replacement for an Iridium 9602 or a verified power source for an existing host board. Any such integration requires a separate compatibility and power assessment.
+
 Target sales availability is **April 1, 2027**, subject to validation, approvals and production readiness. Kit contents and firm availability are not confirmed. [Check the release milestones](RD_CHECKLIST.md).
 
 ## What you supply
@@ -34,7 +42,7 @@ The intended kit experience is **connect → load the sample → activate → se
 | What has been verified? | [Requirements and verification](docs/10_Requirements_and_Verification.md) | Required evidence, not just design intent |
 | Is it approved for deployment? | [Compliance and quality](docs/09_Compliance_and_Quality.md) | Approval status and release work |
 
-Detailed connection rules are in the [hardware interface](docs/03_Hardware_Interface.md). Customer integration references are indexed under [hardware](hardware/README.md). Unfamiliar terms are in the [glossary](GLOSSARY.md).
+Detailed connection rules are in the [hardware interface](docs/03_Hardware_Interface.md). Unfamiliar terms are in the [glossary](GLOSSARY.md).
 
 ## Reading specification status
 

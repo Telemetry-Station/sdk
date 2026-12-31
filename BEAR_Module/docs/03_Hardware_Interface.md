@@ -4,13 +4,13 @@ This is the connection contract: which wire does what, which voltages are compat
 
 **Before wiring:** [follow the integration checklist](06_Integration_Guide.md). The tables below are for checking a specific host against the preliminary Rev A interface.
 
-Document ID: BEAR-HI-9704 | Revision: P5 (2026-12-11) | Status: Preliminary (Rev A design values; verification pending at EVT)
+Document ID: BEAR-HI-9704 | Revision: P6 (2026-12-22) | Status: Preliminary (Rev A design values; verification pending at EVT)
 
 This document defines how a host system connects to the BEAR Module 9704. The signal set, directions and sequencing below are defined. Connector, pin assignment and electrical limits are Rev A design values; hardware verification is pending at EVT.
 
 ## Signals
 
-Directions are relative to the module. A machine-readable version is in [`hardware/interfaces/bear-9704_signals.csv`](../hardware/interfaces/bear-9704_signals.csv).
+Directions are relative to the module. These are preliminary design values, not verified hardware specifications.
 
 | Signal | Direction | Type | Function | Required |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ At 230400 baud a byte arrives about every 43 microseconds. Use a receive interru
 
 ## Power sequencing
 
-The modem must complete a full start-up and shutdown cycle. The host is responsible for the order of events. The SDK performs this sequence for you.
+The modem must complete a full start-up and shutdown cycle. The host is responsible for the order of events. The SDK implements the sequence below, but its behavior has not been qualified on this hardware.
 
 ### Start-up
 
@@ -86,6 +86,8 @@ sequenceDiagram
 4. Set module-facing pins to high impedance or low.
 5. Only now may VIN be removed.
 
+The SDK currently disables its UART before driving ENABLE low and does not process serial traffic while waiting for BOOTED low. Whether this behavior satisfies the current modem requirements must be reviewed and verified before operating a fitted modem. Do not treat this sequence as a hardware qualification.
+
 ### Rules
 
 - After ENABLE goes high, wait for BOOTED high before driving ENABLE low again.
@@ -98,12 +100,12 @@ The Iridium 9704 modem requires this handshake. Interrupting a boot or shutdown 
 
 | Symbol | Parameter | Value |
 |---|---|---|
-| t_BOOT | ENABLE high to BOOTED high | Not published by Iridium. Characterize at EVT |
-| t_DOWN | ENABLE low to BOOTED low | Not published by Iridium. Characterize at EVT |
-| t_VIN | VIN valid to ENABLE allowed | Qualify VCAP before ENABLE. About 26 s nominal; ≥38 s at maximum capacitance/minimum current before thermal effects and load. F169 bench wait: 60 s provisional, not a guaranteed worst-case limit |
-| t_UART | BOOTED high to first serial command accepted | Not published by Iridium. Characterize at EVT |
+| t_BOOT | ENABLE high to BOOTED high | Not established for this design. Characterize at EVT |
+| t_DOWN | ENABLE low to BOOTED low | Not established for this design. Characterize at EVT |
+| t_VIN | VIN valid to ENABLE allowed | Qualify VCAP before ENABLE. About 26 s nominal; ~39 s at maximum capacitance and combined divider/current tolerance corners before thermal effects, load and taper. F169 bench wait: 60 s provisional, not a guaranteed worst-case limit |
+| t_UART | BOOTED high to first serial command accepted | Not established for this design. Characterize at EVT |
 
-The SDK uses a generous default boot timeout (30 s). It is configurable with `TS_BOOT_TIMEOUT_MS`.
+The SDK uses a provisional default boot timeout (30 s), configurable with `TS_BOOT_TIMEOUT_MS`; its suitability requires validation.
 
 ## Host compatibility
 
@@ -117,7 +119,7 @@ The interface is designed for 3.3 V class microcontrollers. The host interface i
 | Module output V_OL | ≤ 0.4 V at 16 mA |
 | Unpowered behavior | I_off ≤ ±10 µA at buffer V_CC = 0 V only. With BEAR powered, outputs remain driven; the host must tolerate these levels while unpowered or use isolation |
 
-5 V hosts may drive ENABLE and RXD directly. A 5 V host input must accept 2.4 V as high; otherwise add a level translator on BOOTED, TXD and TX_ACTIVE.
+Do not assume 5 V host compatibility from these preliminary component-level values. Verify the complete interface, including powered-off behavior and the host's input thresholds, on the intended hardware before connection.
 
 ## Connector
 

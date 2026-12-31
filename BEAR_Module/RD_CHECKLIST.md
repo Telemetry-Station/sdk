@@ -6,9 +6,9 @@ This checklist defines when BEAR can be called ready. Checked boxes describe com
 
 **Buying decision:** start with [the evaluation guide](../docs/EVALUATION.md). **Setup quality:** use the [beginner acceptance criteria](#beginner-setup-acceptance-criteria) below.
 
-Document ID: BEAR-RD-9704 | Revision: P5 (2026-12-11) | Status: Preliminary
+Document ID: BEAR-RD-9704 | Revision: P7 (2026-12-28) | Status: Preliminary
 
-Updated: 2026-12-11 | Current stage: **G1 - Design** (Rev A design review required)
+Updated: 2026-12-28 | Current stage: **G1 - Design** (Rev A design review required)
 
 ## Availability
 
@@ -23,7 +23,7 @@ Checked items are documented or available as described. Unchecked items are rema
 | Stage | Status | Customer milestone |
 |---|---|---|
 | G0 - Concept | Complete | Product scope and architecture defined |
-| G1 - Design | In progress: Rev A KiCad design complete, design review required | Detailed hardware design and interface specifications |
+| G1 - Design | In progress: Rev A KiCad design under review, not production or PCBA ready | Detailed hardware design and interface specifications |
 | G2 - Engineering validation (EVT) | Planned | BEAR engineering units demonstrated with the SDK |
 | G3 - Design validation (DVT) | Planned | Electrical, RF, environmental, and host compatibility verified |
 | G4 - Certification | Planned | Applicable approvals for supported regions and configurations |
@@ -36,23 +36,26 @@ See the [roadmap](ROADMAP.md) for milestone details and the [requirements and ve
 
 - [x] Iridium 9704-based module and intended remote sensing/OEM applications described in the [product brief](docs/01_Product_Brief.md).
 - [x] Host-independent architecture with an external customer MCU described in the [system architecture](docs/02_System_Architecture.md).
-- [x] Signal functions, 230400 baud/8N1 UART, and ENABLE/BOOTED handshake defined in the [hardware interface](docs/03_Hardware_Interface.md) and [signal list](hardware/interfaces/bear-9704_signals.csv). Rev A electrical limits and connector pin assignments are specified there; verification is pending at EVT.
-- [x] Input protection, regulation, burst-energy storage, and sequencing functions described in [power management](docs/04_Power_Management.md). Rev A component design is complete; measured performance is pending EVT.
+- [x] Signal functions, 230400 baud/8N1 UART, and ENABLE/BOOTED handshake defined in the [hardware interface](docs/03_Hardware_Interface.md). Rev A electrical limits and connector pin assignments are preliminary; verification is pending at EVT.
+- [x] Input protection, regulation, burst-energy storage, and sequencing functions described in [power management](docs/04_Power_Management.md). The Rev A power design needs transient-current review or redesign before modem assembly; measured performance is pending EVT.
 - [x] [Preliminary datasheet](datasheet/BEAR-9704_Datasheet.md) and [requirements with verification methods](docs/10_Requirements_and_Verification.md) available.
 - [x] Portable C99 alpha [SDK](../Telemetry_Station_SDK/README.md), simulated-modem tests, and first MSP430F169 reference port available. Validation on BEAR hardware is pending.
-- [x] [Signal list](hardware/interfaces/bear-9704_signals.csv) and [manufacturing overview](hardware/manufacturing/README.md) available.
+- [x] Customer-facing integration and quality summaries are available in the [hardware interface](docs/03_Hardware_Interface.md) and [quality plan](docs/09_Compliance_and_Quality.md).
 - [ ] Launch configurations, supported regions, and evaluation-kit contents finalized.
 
 ## Detailed design
 
-- [x] Preliminary input-voltage range (5.0 V ±5 %) and source requirement (≥ 0.5 A) specified in [power management](docs/04_Power_Management.md); burst margin requires validation.
+- [x] A preliminary input-voltage target (5.0 V ±5 %) is documented in [power management](docs/04_Power_Management.md); required source current and burst margin are not established.
 - [x] Host connector (Molex Micro-Fit 3.0 43045-1012), mating parts, pin assignments, 3.3 V logic thresholds, absolute ratings, and unpowered-host behavior specified in the [hardware interface](docs/03_Hardware_Interface.md).
 - [x] Antenna/RF configuration (SMA, 50 Ω; Maxtena M1621HCT-P-SMA reference antenna), connection requirements, and integration constraints specified in [antenna and RF](docs/05_Antenna_and_RF.md).
 - [x] Dimensions (80 × 60 mm), mounting (4 × M3), and connector positions specified in [mechanical and environmental](docs/08_Mechanical_and_Environmental.md). Environmental limits require DVT validation; approved customer mechanical drawings remain pending.
 - [x] Rev A schematic, routed four-layer PCB, populated BOM and fabrication outputs completed for design review.
 - [x] Preliminary datasheet available with Rev A design values.
 - [ ] Rev A design review closed, including confirmation of the modem land pattern.
-- [ ] Modem supply current and t_BOOT / t_DOWN / t_UART timing measured; Iridium does not publish them.
+- [ ] Deferred: design and qualify a removable modem socket if physical modem interchange is needed later.
+- [x] Supply protection added to the engineering design (untested).
+- [ ] Verify supply protection on hardware, complete energy-ready sequencing, and confirm assembly mappings and placement.
+- [ ] Modem supply current and t_BOOT / t_DOWN / t_UART timing characterized and compared with applicable manufacturer requirements.
 
 ## SDK and engineering reference
 
@@ -92,7 +95,7 @@ See the [roadmap](ROADMAP.md) for milestone details and the [requirements and ve
 - [ ] Serial/lot traceability linked to IMEI, hardware revision, and unit test results.
 - [ ] Production configuration consistent with the qualified design and applicable approvals.
 - [ ] ESD-protective packaging, labeling, production supply, and fulfillment ready.
-- [ ] Manufacturing release approved and customer interface/mechanical documentation available through the [hardware index](hardware/README.md).
+- [ ] Manufacturing release approved and customer interface/mechanical documentation available through [support](docs/11_Ordering_and_Support.md).
 
 ## Customer release
 
@@ -122,15 +125,17 @@ These are proposed release gates, not claims about the current engineering proto
 
 | Date | Revision | Summary |
 |---|---|---|
+| 2026-12-28 | P7 | Record the planned soldered removable socket and open protection and assembly work |
+| 2026-12-22 | P6 | Clarify that power, integration and manufacturing qualification remain open and Rev A is not released for PCBA production |
 | 2026-12-11 | P5 | Record completed SDK and engineering-reference work and narrow public hardware details; physical validation and release gates remain open |
 | 2026-11-15 | P4 | Clarify readiness and first-use path; single-checkout firmware and local decoder available; full kit and live validation remain pending |
 | 2026-11-07 | P3 | Rev A KiCad design complete (design review required). Detailed-design inputs filled from Rev A; Altium replaced by KiCad. |
 | 2026-11-03 | P2 | Progress update: design in progress, SDK bench checkout available; no production gate advanced. |
 | 2026-10-29 | P1 | Initial product-readiness checklist. Current status: design in progress. Tentative sales target: April 1, 2027. |
 
-## Progress update — 2026-11-07
+## Progress update — 2026-12-28
 
-G1 (design) remains **in progress** at **DESIGN REVIEW REQUIRED**. The Rev A KiCad design is complete for review.
+G1 (design) remains **in progress** at **DESIGN REVIEW REQUIRED**. The Rev A KiCad design is available for review; the removable socket is deferred, and power, integration and manufacturing qualification remain open.
 Customer interface drawings are planned.
 Boards are not ordered until the modem land pattern is confirmed.
 No hardware has been built. Validation on BEAR hardware is **NOT YET RUN**. The April 1, 2027 availability target

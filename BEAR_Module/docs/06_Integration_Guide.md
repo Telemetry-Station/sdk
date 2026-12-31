@@ -10,12 +10,18 @@ How to connect a BEAR Module 9704 to a microcontroller and bring it up with the 
 
 **First-time users:** follow [Getting started](../../Telemetry_Station_SDK/docs/GETTING_STARTED.md) first. This document is the engineering wiring reference; it assumes a qualified supply, compatible host and programming tools.
 
+**Modem operation on Rev A is on hold.** Its supply, stored-energy readiness,
+shutdown behavior and physical assembly have not been qualified. The steps
+below describe a future engineering procedure, not authorization to fit,
+enable or operate U1. A fixed delay, power-good signal or nominal supply rating
+does not establish readiness; see [power management](04_Power_Management.md).
+
 ## What you need
 
 | Item | Notes |
 |---|---|
 | BEAR Module 9704 | Evaluation-kit availability date **[Pending decision]**; see [ordering and support](11_Ordering_and_Support.md) |
-| Power source | Regulated 5.0 V ±5 % (4.75-5.25 V), rated ≥ 0.5 A |
+| Power source | Preliminary 5.0 V ±5 % (4.75-5.25 V) design target; required source current and complete power path remain unqualified |
 | Iridium antenna | SMA; reference: Maxtena M1621HCT-P-SMA. Needs a clear sky view. Approved gain limits and RF-exposure conditions **[Pending decision]**; engineering evaluation only |
 | Host microcontroller | One UART at 230400 baud, two GPIO pins, a millisecond timer, 3.3 V-compatible logic and an SDK port |
 | USB-serial adapter | Optional, for a debug console |
@@ -26,7 +32,7 @@ How to connect a BEAR Module 9704 to a microcontroller and bring it up with the 
 
 | Host side | Module signal | J1 pin | Notes |
 |---|---|---|---|
-| Supply | VIN | 1, 2 | 5.0 V, ≥ 0.5 A |
+| Supply | VIN | 1, 2 | Preliminary 5.0 V target; current and transient requirements are not qualified |
 | Ground | GND | 3, 4 | Common ground is required |
 | GPIO output | ENABLE | 5 | Hold low until stored energy is qualified; see the charge policy below |
 | GPIO input | BOOTED | 6 | Do not use the UART until this is high |
@@ -53,9 +59,11 @@ The F169 reference port uses an external 8 MHz crystal on XT2 for the main clock
 
 ## Bring-up checklist
 
-Work through these in order. Stop at the first step that fails.
+Do not perform modem startup on Rev A until the hold above is resolved and an
+approved, revision-specific test procedure and acceptance limits exist. Once
+authorized, work through the applicable procedure and stop at the first failure.
 
-1. **Bench supply first.** Power the module from a 5.0 V bench supply with a 0.6 A current limit, with ENABLE low. Input current rises to about 0.4 A while the bank charges, then falls. Confirm that BOOTED is low. Use the engineering unit’s supplied test procedure to qualify stored energy before enabling the modem; the provisional F169 wait is 60 s, not a guaranteed charge limit.
+1. **Bench supply first.** Use the approved supply and current limit for the specific engineering unit, with ENABLE low. Confirm that BOOTED is low. Independently qualify stored energy before enabling the modem; the provisional F169 wait is 60 s, not a guaranteed charge limit.
 2. **Antenna.** Connect the antenna. Do not enable the module without an antenna or a matched load.
 3. **Build the SDK tests.** Run the host tests in `Telemetry_Station_SDK` to confirm your toolchain and settings.
 4. **Add your platform file.** Implement the `ts_platform_t` functions for your microcontroller, or start from the F169 port. See [07 Firmware interface](07_Firmware_Interface.md).

@@ -19,7 +19,11 @@ Thanks for helping. This project aims to stay small and readable.
 
 Everything committed here, including tests, fixtures, documentation and commit messages, is public. Include only material authorized for public distribution. BEAR interface specifications and approved component summaries must be usable with the resources linked in this repository.
 
-Before committing, review `git diff --cached` and the staged filenames for credentials, real customer/device identifiers, local machine paths and nonpublic links. Use synthetic test data, repository-relative paths and placeholders in configuration examples. Do not include confidential information or redistribute third-party material without permission. File ignore rules are an additional safeguard, not a substitute for review. Hardware deliverables require publication review and applicable licensing/attribution before inclusion.
+Before committing, review `git diff --cached` and the staged filenames for credentials, real customer/device identifiers, local machine paths and nonpublic links. Use synthetic test data, repository-relative paths and placeholders in configuration examples. Do not include confidential information or redistribute third-party material without permission. File ignore rules are an additional safeguard, not a substitute for review. Do not add hardware design, fabrication, assembly, or manufacturing assets to this public SDK repository.
+
+CI runs `python3 tools/check_public_assets.py` against tracked filenames to catch some common hardware asset types and known excluded paths. This denylist cannot inspect archives or identify all sensitive material, and does not check Git history; it does not replace a publication review.
+
+Review the provenance and distribution rights of copied examples, tools and generated files as well as their contents. Removing a file in a later commit does not remove it from Git history or existing clones. If confidential material is committed, stop publication and follow the organization's incident process; do not assume a deletion alone resolves exposure.
 
 ## Documentation acceptance
 

@@ -6,7 +6,7 @@ This page answers “what must happen before I can deploy it?” The project is 
 
 **Next:** use the [release checklist](RD_CHECKLIST.md) for completion evidence, or [request evaluation availability](docs/11_Ordering_and_Support.md).
 
-Document ID: BEAR-RM-001 | Revision: P4 (2026-11-15) | 2026-11-15
+Document ID: BEAR-RM-001 | Revision: P6 (2026-12-28) | 2026-12-28
 
 BEAR Module products move through standard hardware development gates toward a host-independent, production-qualified satellite communications module. Each gate has defined exit criteria, so you can see exactly what a given status means. Dates are published with each gate as it is scheduled. Qualification is not complete while the product is in G1.
 
@@ -15,7 +15,7 @@ The [R&D and release checklist](RD_CHECKLIST.md) summarizes completed and remain
 | Gate | Name | What it means | Exit criteria | Status |
 |---|---|---|---|---|
 | G0 | Concept | Product definition, target users, interface and architecture | Product brief and system architecture approved | Complete |
-| G1 | Design | Detailed electrical, mechanical and firmware design | Schematic and layout reviewed; 9704 land pattern confirmed against Iridium's drawing; datasheet with Rev A design values | In progress: Rev A KiCad design complete, **design review required** |
+| G1 | Design | Detailed electrical, mechanical and firmware design | Modem interface designed; protected supply, assembly and integration assumptions resolved; design reviewed | In progress: Rev A engineering design under review; **not production or PCBA ready** |
 | G2 | EVT (engineering validation) | First hardware built and brought up on the bench | Power sequencing, UART link and IMEI readout demonstrated with the SDK | Planned; schedule **[Pending decision]** |
 | G3 | DVT (design validation) | Full characterization and pre-compliance testing | All requirements in the [verification plan](docs/10_Requirements_and_Verification.md) verified or dispositioned | Planned; schedule **[Pending decision]** |
 | G4 | Certification | Regulatory and Iridium approvals | Certificates issued for the target regions | Planned; scope and schedule **[Pending decision]** |
@@ -46,14 +46,20 @@ The intended first-use flow is a labeled connection, a ready-to-load sample, act
 
 The BEAR Module 9704 is the first product. Further family members will share the same host interface conventions, SDK and Telemetry Station workflow. They will be announced as they reach design gate G1.
 
-## Progress update — 2026-11-07
+## Progress update — 2026-12-28
 
-G1 (design) remains **in progress**, at status **DESIGN REVIEW REQUIRED**. The Rev A KiCad design is complete for
-review, including an 80 × 60 mm four-layer PCB. Customer interface drawings are planned.
+G1 (design) remains **in progress**, at status **DESIGN REVIEW REQUIRED**. The Rev A KiCad design is available for
+review, including an 80 × 60 mm four-layer PCB. It is not released for production or PCBA. Customer interface drawings are planned.
 
-Before boards are ordered, the modem land pattern must be confirmed. Rev A uses a 2.0 A burst-current design
-envelope, not a modem specification; actual current will be measured at G2 (EVT). No hardware has been built,
-so no later gate has been advanced.
+The removable modem socket is deferred; the existing Rev A design uses a
+solder-down modem footprint and does not implement a socket. Energy-ready
+sequencing, power margins and host integration remain open. Supply protection has
+been added to the design but has not been built or tested; assembly mappings need
+confirmation at first build.
+The historical assumed current envelope is not adequate to qualify the power
+design; review or redesign is required before modem assembly. The available
+first-stage assembly files are drafts, not an orderable modem assembly.
+No hardware has been built, so no later gate has been advanced.
 
 The [SDK](../Telemetry_Station_SDK/README.md) is ready for bench use, with 100% line and branch test coverage and a
 single-checkout MSP430F169 reference application that reports each step on the serial console. Validation on BEAR hardware is

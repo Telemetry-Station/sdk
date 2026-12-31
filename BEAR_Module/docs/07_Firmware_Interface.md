@@ -4,7 +4,7 @@ The SDK turns “send this reading” into the modem’s startup, communication 
 
 **Start here:** [run the included sample](../../Telemetry_Station_SDK/docs/GETTING_STARTED.md). Use the tables below when connecting your application to the driver.
 
-Document ID: BEAR-FW-9704 | Revision: P4 (2026-11-15) | Status: Preliminary
+Document ID: BEAR-FW-9704 | Revision: P5 (2026-12-22) | Status: Preliminary
 
 The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetry_Station_SDK), a portable C99 library. This document maps the module's hardware signals to the SDK, so hardware and firmware engineers can work from one reference.
 
@@ -36,6 +36,8 @@ The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetr
 | `TS_FAULT_HOLD` | ENABLE held while BOOTED is low; continue polling for late boot or use reviewed hardware recovery |
 
 Read the state with `ts_bear_state()`. Only `TS_EVENT_STOPPED` confirms ENABLE and BOOTED low. VIN and capacitor-backed rails may remain energized.
+
+During `TS_POWERING_DOWN`, the SDK has disabled the UART and does not process serial traffic. Compatibility of this behavior with the current modem shutdown requirements remains unverified; review and test it before hardware operation.
 
 ## Events
 

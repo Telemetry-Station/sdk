@@ -49,7 +49,7 @@ flowchart LR
 ## Design principles
 
 1. **Few signals.** A host needs power, ground, ENABLE, BOOTED and a two-wire UART. Everything else is optional.
-2. **Responsibilities are explicit.** The module supplies protection and burst-energy storage. The host qualifies stored energy; the SDK performs startup and shutdown. Rev A has no autonomous energy-ready supervisor.
+2. **Responsibilities are explicit.** The intended module provides protection and burst-energy storage, but Rev A protection and storage are not qualified. The host qualifies stored energy; the SDK performs startup and shutdown. Rev A has no autonomous energy-ready supervisor.
 3. **Host independent.** The module does not require a particular MCU or vendor-specific bus. The host must meet the released electrical and timing specifications and have an SDK port or equivalent driver.
 4. **Firmware does not guess.** The SDK waits for BOOTED, never retries a send on its own, and reports delivery separately from acceptance.
 5. **Traceable.** Every module is serialized and linked to its IMEI for activation, support and production traceability.

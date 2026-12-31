@@ -6,7 +6,7 @@ Use this reference to check power, pins, dimensions and timing for BEAR Module 9
 
 **New to the product?** Read the [product brief](../docs/01_Product_Brief.md). **Connecting hardware?** Follow the [integration checklist](../docs/06_Integration_Guide.md), then use these tables to verify compatibility.
 
-Document ID: BEAR-DS-9704 | Revision: P5 (2026-12-11) | Status: Preliminary (Rev A design values; not yet measured)
+Document ID: BEAR-DS-9704 | Revision: P7 (2026-12-28) | Status: Preliminary (Rev A design values; not yet measured)
 
 Preliminary information. Specifications may change. Values below are the Rev A design values, not measured or released specifications. Items that can only be established by measurement are marked **Characterize at EVT**. Remaining open items, including vendor limits awaiting publication clearance, are marked **[Pending decision]**.
 
@@ -16,7 +16,7 @@ The BEAR Module 9704 is designed as a host-independent satellite communications 
 
 - Iridium 9704 satellite modem for IoT messaging
 - Power circuitry with boot and shutdown sequenced by the host/SDK
-- Energy storage for transmit bursts, with a 5 V / ≥0.5 A source design requirement; burst margin remains unmeasured
+- Proposed energy storage for transmit bursts; source capability and burst margin are not established
 - UART interface, 230400 baud 8N1
 - ENABLE and BOOTED handshake signals
 - SMA antenna connector (50 Ω); Maxtena M1621HCT-P-SMA reference antenna
@@ -70,9 +70,9 @@ RF connector J2: Amphenol 132134 SMA jack, vertical. See [03 Hardware interface]
 
 | Parameter | Min | Typ | Max | Basis |
 |---|---|---|---|---|
-| Absolute maximum supply voltage | −20 V (reverse) | | 6.0 V continuous | Preliminary design rating; not an operating range |
-| Recommended supply voltage (VIN) | 4.75 V | 5.0 V | 5.25 V | Rev A power design |
-| Supply source capability | 0.5 A | | | Validate total input current at EVT |
+| Absolute maximum supply voltage | | | | Not established; complete input and fault-path qualification required |
+| Preliminary source-voltage target (VIN) | 4.75 V | 5.0 V | 5.25 V | Design target only; not a qualified operating range |
+| Supply source capability | | | | Not established; 0.5 A was an earlier design assumption |
 | Host input V_IH (ENABLE, RXD) | 2.0 V | | 5.5 V | Preliminary Rev A design value |
 | Host input V_IL (ENABLE, RXD) | 0 V | | 0.8 V | Preliminary Rev A design value |
 | Host output V_OH (BOOTED, TXD, TX_ACTIVE) | 2.4 V at −16 mA | 3.3 V | | Preliminary Rev A design value |
@@ -86,7 +86,7 @@ RF connector J2: Amphenol 132134 SMA jack, vertical. See [03 Hardware interface]
 
 | Parameter | Description | Value |
 |---|---|---|
-| t_VIN | Supply applied to ENABLE allowed | Qualified stored energy required. About 26 s nominal; ≥38 s calculated maximum-capacitance/minimum-current case before thermal effects and load. F169 bench wait: 60 s provisional; worst-case limit requires EVT |
+| t_VIN | Supply applied to ENABLE allowed | Qualified stored energy required. About 26 s nominal; ~39 s calculated at maximum capacitance and combined divider/current tolerance corners before thermal effects, load and taper. F169 bench wait: 60 s provisional; worst-case limit requires EVT |
 | t_BOOT | ENABLE high to BOOTED high | Not published by Iridium. Characterize at EVT; the SDK uses a timeout |
 | t_DOWN | ENABLE low to BOOTED low | Not published by Iridium. Characterize at EVT |
 | t_UART | BOOTED high to first serial command | Not published by Iridium. Characterize at EVT |
@@ -117,6 +117,9 @@ See [11 Ordering and support](../docs/11_Ordering_and_Support.md).
 
 | Revision | Date | Change |
 |---|---|---|
+| P7 | 2026-12-28 | Clarify unverified source capability and input fault limits |
+| P6 | 2026-12-22 | Correct combined component-tolerance charge-time calculation; physical qualification remains open |
+| P5 | 2026-12-11 | Update preliminary interface and verification status |
 | P4 | 2026-11-15 | Clarify integration steps, design-value status, BOOTED meaning and host-owned sequencing |
 | P3 | 2026-11-15 | Correct supply qualification and unpowered-host limits; synchronize SDK lifecycle requirements |
 | P2 | 2026-11-07 | Rev A design values: connector and pinout, supply, logic levels, protection, t_VIN, RF and mechanical. Unpublished modem currents and timing marked for EVT characterization |
