@@ -19,7 +19,9 @@ The BEAR Module 9704 is controlled by the [Telemetry Station SDK](../../Telemetr
 | (timing) | `millis()` | Drives all timeouts. Wrap-around is handled |
 | TX_ACTIVE | Not used by the SDK today | Optional indicator on J1; not a readiness signal |
 
-**Supply qualification (t_VIN).** `ts_bear_start()` enters `TS_CHARGING` when the platform's `supply_ready()` gate is false; ENABLE stays low and UART stays isolated. The gate must represent real VIN and stored-energy readiness before every ENABLE assertion, including repeated starts. Neither elapsed time nor power-good alone qualifies a start. The SDK faults if the gate does not pass by `TS_CHARGE_TIMEOUT_MS` (120 s default, not a hardware limit). A NULL gate in a custom platform delegates qualification to the application before every start; it is not suitable for an unmonitored hardware start. The F169 port never uses a NULL gate: without a board-specific check it always reports not ready. See [power management](04_Power_Management.md).
+**Supply qualification (t_VIN).** `ts_bear_start()` enters `TS_CHARGING` when the platform's `supply_ready()` gate is false; ENABLE stays low and UART stays isolated. The gate must represent real VIN and stored-energy readiness before every ENABLE assertion, including repeated starts. Neither elapsed time nor power-good alone qualifies a start. The SDK faults if the gate does not pass by `TS_CHARGE_TIMEOUT_MS` (120 s default, not a hardware limit) with `TS_ERR_SUPPLY`; ENABLE stays low. A NULL gate in a custom platform delegates qualification to the application before every start; it is not suitable for an unmonitored hardware start. The F169 port never uses a NULL gate: without a board-specific check it always reports not ready. See [power management](04_Power_Management.md).
+
+**Board charge timeout.** A qualified board configuration must choose a timeout from validated cold-start data, or apply VIN and wait for qualified readiness before calling `ts_bear_start()`. The 120 s default may expire before an uncharged board is ready, and passing a default-timeout test does not approve cold start. Define [`TS_CHARGE_TIMEOUT_MS`](../../Telemetry_Station_SDK/include/ts_config.h) in the compiler settings used to build the SDK. The timeout bounds the wait only: never use elapsed time in place of `supply_ready()`. Review the retry policy for a timed-out start.
 
 ## Driver states
 
@@ -98,7 +100,7 @@ When the modem reaches `TS_READY` the SDK queries its IMEI (`TS_QUERY_IMEI_ON_RE
 |---|---|
 | `TS_TOPIC_ID` | Topic issued at activation |
 | `TS_MAX_PAYLOAD` | Bytes per message from the Payload Optimizer. Sizes RAM buffers |
-| `TS_CHARGE_TIMEOUT_MS` | Software supply-qualification timeout, 120 s |
+| `TS_CHARGE_TIMEOUT_MS` | Compile-time supply-qualification timeout; 120 s default. Set per qualified board, as below |
 | `TS_BOOT_TIMEOUT_MS` | Software boot timeout after ENABLE, 30 s |
 | `TS_SHUTDOWN_TIMEOUT_MS` | Software shutdown timeout after ENABLE low, 30 s |
 | `TS_F169_SUPPLY_READY_FN` | F169 example only: name of a board-specific, nonblocking supply readiness callback; when unset ENABLE stays low |

@@ -57,7 +57,7 @@ Each requirement has an ID, a verification method (**T**est, **I**nspection, **A
 | BEAR-REQ-043 | The SDK shall provide a reference host port, initially the TI MSP430F169 | T | In development |
 | BEAR-REQ-044 | The portable SDK core shall support additional host ports through the documented platform interface without requiring changes to the core | T | Defined (simulated modem) |
 | BEAR-REQ-045 | Applications shall distinguish protocol initialization, send acceptance, modem acceptance and delivery | T | `ts_bear_can_send()` plus checked submission; automatic-query contention tested on host |
-| BEAR-REQ-046 | Charging shall be nonblocking, cancellable, and bounded independently of boot and shutdown | T | Charge gate, deadline wrap, timeout, cancellation and late boot tested on host; physical timing remains unverified |
+| BEAR-REQ-046 | Charging shall be nonblocking, cancellable, and bounded independently of boot and shutdown | T | Charge gate, deadline wrap, timeout, cancellation and late boot tested on host. Each qualified board needs a validated charge timeout (or readiness before SDK start), verified from cold; the 120 s default does not approve cold start. Physical timing remains unverified |
 | BEAR-REQ-047 | The reference port shall sustain the UART rate without overflow under its documented service schedule | T/A | 1 ms polling target; baud error, framing, worst-case latency and overflow require target evidence |
 
 The MSP430F169 is the first reference host, not a product-use requirement. STM32, Nordic, Microchip, ESP32 and other MCU families are intended customer targets; each SDK port and its electrical compatibility must be validated independently. See the [firmware interface](07_Firmware_Interface.md).

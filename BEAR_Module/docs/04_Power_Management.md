@@ -40,6 +40,19 @@ not VIN.
 - Brownout ride-through, current in each operating state, usable energy, and
   shutdown performance remain unmeasured. Do not rely on ride-through.
 
+## Charge timeout
+
+A qualified board configuration must set a suitable charge timeout. The SDK
+default of 120 s is not compatible with every board: a cold, uncharged board may
+need much longer. Either set
+[`TS_CHARGE_TIMEOUT_MS`](07_Firmware_Interface.md#configuration) from validated
+board data, or keep VIN applied and wait for the readiness monitor to qualify
+before starting the SDK.
+
+The timeout only limits the wait. Its expiry, or any elapsed time, never shows
+that the board is ready; real readiness is still required on every start. A test
+of the default timeout does not approve a board for cold start.
+
 ## Source and operating considerations
 
 The preliminary source target is not a qualified operating range or an

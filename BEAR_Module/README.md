@@ -6,13 +6,9 @@ The satellite connection for your remote sensor. BEAR combines an Iridium 9704 m
 
 ## Where the product stands
 
-The Rev A board design is in review. It has not yet been built, physically validated or certified. Published electrical values are preliminary design values. The SDK is alpha, with computer tests and an MSP430F169 reference integration.
+Rev A is a legacy design reference. The Rev B engineering candidate is in routing and safety review, and test orders for both modem-free and modem-equipped builds are on hold. No hardware has been built, physically validated or certified. The SDK is alpha, with computer tests and an MSP430F169 reference integration.
 
-The modem power design remains on hold pending transient-current review and redesign or verification. A first board-only assembly is not a functional or qualified BEAR module.
-
-The removable modem socket is deferred and is not implemented in the current
-design, which uses a solder-down modem footprint. Supply protection has been added to
-the design but is untested; assembly checks and qualification remain open.
+Rev B power margins, electrical limits and geometry are not qualified. A future modem-free test board would not be a functional or qualified BEAR module.
 
 The 9704 module is not a drop-in replacement for an Iridium 9602 or a verified power source for an existing host board. Any such integration requires a separate compatibility and power assessment.
 
