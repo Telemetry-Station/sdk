@@ -36,13 +36,14 @@ static void on_accept_reply(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
         return;
     }
     ctx->message_id = (uint16_t)id;
+    ctx->mo_context = true;
     ctx->state = TS_MO_ACTIVE;
     ts_set_deadline(ctx, TS_MO_TIMEOUT_MS);
     ts_emit(ctx, TS_EVENT_MO_ACCEPTED, (int32_t)id);
 }
 
 /* The modem asked for bytes [start, start + size) of the message. */
-static void on_segment_request(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
+ts_result_t ts_mo_reply_segment(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
 {
     uint32_t start, size;
     ts_cmd_t cmd;
@@ -51,12 +52,10 @@ static void on_segment_request(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
         !ts_json_u32(f->json, "segment_start", &start) ||
         !ts_json_u32(f->json, "segment_length", &size) || !size ||
         start > ctx->mo_length || size > (uint32_t)ctx->mo_length - start) {
-        ts_mo_abort(ctx, TS_ERR_PROTOCOL);
-        return;
+        return TS_ERR_PROTOCOL;
     }
     if (!ts_cmd_begin(ctx, &cmd)) { /* Previous command still being sent. */
-        ts_fail(ctx, TS_ERR_PROTOCOL);
-        return;
+        return TS_ERR_BUSY;
     }
     ts_cmd_str(&cmd, "PUT messageOriginateSegment {\"topic_id\":");
     ts_cmd_u32(&cmd, ctx->topic);
@@ -73,9 +72,17 @@ static void on_segment_request(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
         /* The transfer deadline set on acceptance covers network delivery,
          * which takes far longer than one command; keep it. */
         uint32_t deadline = ctx->deadline;
-        if (!ts_cmd_end(ctx, &cmd)) ts_mo_abort(ctx, TS_ERR_CAPACITY);
-        else ctx->deadline = deadline;
+        if (!ts_cmd_end(ctx, &cmd)) return TS_ERR_CAPACITY;
+        ctx->deadline = deadline;
     }
+    return TS_OK;
+}
+
+static void on_segment_request(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)
+{
+    ts_result_t result = ts_mo_reply_segment(ctx, f);
+    if (result == TS_ERR_BUSY) ts_fail(ctx, TS_ERR_PROTOCOL);
+    else if (result != TS_OK) ts_mo_abort(ctx, result);
 }
 
 static void on_final_status(ts_bear9704_t *ctx, const ts_jspr_frame_t *f)

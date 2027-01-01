@@ -85,6 +85,7 @@ bool ts_setup_on_frame(ts_bear9704_t *ctx, const ts_jspr_frame_t *frame);
 /* Sending a message. */
 void ts_mo_on_frame(ts_bear9704_t *ctx, const ts_jspr_frame_t *frame);
 void ts_mo_abort(ts_bear9704_t *ctx, ts_result_t reason);
+ts_result_t ts_mo_reply_segment(ts_bear9704_t *ctx, const ts_jspr_frame_t *frame);
 
 /* Receiving a message. */
 #if TS_ENABLE_MT

@@ -42,15 +42,20 @@ Read the state with `ts_bear_state()`. Use `TS_EVENT_STOPPED`, not a state value
 
 The shutdown poll checks BOOTED before checking the software deadline. If the poll sees BOOTED low when the deadline is due, it can complete normally if no fault has already been recorded and no message is incomplete. If it first detects a timeout with BOOTED still high, the SDK reports `TS_FAULT` and keeps servicing the UART. Continue polling: restart stays blocked until a poll observes BOOTED low and isolates the UART. That late low does not clear the fault or emit `TS_EVENT_STOPPED`.
 
-While BOOTED is high after ENABLE falls, the SDK continues to read serial input within its poll budget, including messages split across polls. It accepts an unsolicited SIM status notification without replying. It does not answer shutdown requests. The following prevent `TS_EVENT_STOPPED` for that cycle:
+While BOOTED is high after ENABLE falls, the SDK continues to read serial input within its poll budget, including messages split across polls. It accepts an unsolicited SIM status notification without replying. It answers a `messageOriginateSegment` request only for the retained, modem-accepted message, with a matching topic, message ID and valid data range, and then requires the modem's matching acknowledgement. Only one reply may be outstanding; another segment request before acknowledgement is a protocol error, even if transmission has completed. This starts no new application message and raises no delivery event. It answers no other shutdown requests. The following prevent `TS_EVENT_STOPPED` for that cycle:
 
 | Shutdown input | Error `detail` |
 |---|---|
-| Any other complete protocol message | `TS_ERR_UNSUPPORTED` |
+| Any other complete protocol message, including a segment request with no accepted message retained | `TS_ERR_UNSUPPORTED` |
+| Segment request with a mismatched message or invalid range, or a mismatched acknowledgement | `TS_ERR_PROTOCOL` |
+| Another segment request before the pending reply is acknowledged, or acknowledgement before its transmission completes | `TS_ERR_PROTOCOL` |
+| Segment reply still unsent or unacknowledged when BOOTED falls | `TS_ERR_PROTOCOL` |
+| Segment request while an earlier reply is still being sent | `TS_ERR_BUSY` |
+| Segment reply too large to build | `TS_ERR_CAPACITY` |
 | Invalid or oversized message, or one still incomplete when BOOTED falls | `TS_ERR_PROTOCOL` |
-| Serial read error | `TS_ERR_IO` |
+| Serial read or write error | `TS_ERR_IO` |
 
-Only the first input error is reported. Shutdown protocol compatibility remains unverified; verify any required shutdown-time exchanges before modem operation.
+Only the first of these errors is reported. Shutdown protocol compatibility remains unverified; verify any required shutdown-time exchanges before modem operation.
 
 After a boot timeout in `TS_FAULT_HOLD`, keep polling without interrupting VIN: the SDK holds ENABLE high until a late BOOTED high, then enables UART service and begins shutdown. Follow the approved hardware recovery procedure if boot never completes.
 
@@ -126,7 +131,7 @@ MCU compatibility depends on meeting the module's released electrical/timing lim
 
 | Item | Status |
 |---|---|
-| Driver shutdown behavior | Registered host tests and the line and branch coverage gate, with documented waivers, passed with receive support enabled and disabled (2026-12-31). This is software evidence only; physical shutdown and modem protocol compatibility remain open |
+| Driver shutdown behavior | With the limited segment reply, all 42 registered host tests passed with receive support enabled and disabled, and under address and undefined-behaviour sanitizers (2026-12-31). The line and branch coverage gate, with documented waivers, also passed with receive support enabled and disabled. This is software evidence only; physical shutdown and modem protocol compatibility remain open |
 | Driver against BEAR Module EVT hardware | Planned at G2 after applicable test holds are lifted; schedule **[Pending decision]** |
 | MSP430F169 port on target | UART accuracy, service latency, electrical compatibility and full startup/shutdown behavior remain unqualified |
 

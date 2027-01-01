@@ -41,6 +41,7 @@ static void power_off(ts_bear9704_t *ctx, ts_state_t final)
     ctx->down_wait = true;
     ctx->down_io_reported = false;
     ctx->down_timeout_reported = false;
+    ctx->down_segment_reply = false;
     ctx->state = TS_POWERING_DOWN;
     ts_set_deadline(ctx, TS_SHUTDOWN_TIMEOUT_MS);
 }
@@ -57,12 +58,15 @@ static void wait_for_power_down(ts_bear9704_t *ctx)
         }
         return;
     }
-    if (ctx->rx_len && !ctx->down_io_reported) {
+    if ((ctx->rx_len || ts_tx_busy(ctx) || ctx->down_segment_reply) &&
+        !ctx->down_io_reported) {
         ctx->down_io_reported = true;
         ctx->down_final = TS_FAULT;
         ts_emit(ctx, TS_EVENT_ERROR, TS_ERR_PROTOCOL);
     }
     ctx->port.uart_enable(ctx->port.user, false);
+    if (ctx->port.serial_abort_tx) ctx->port.serial_abort_tx(ctx->port.user);
+    ctx->tx_len = ctx->tx_pos = 0;
     ctx->down_wait = false;
     ctx->state = ctx->down_final;
     if (ctx->state == TS_OFF) ts_emit(ctx, TS_EVENT_STOPPED, 0);
@@ -123,6 +127,7 @@ ts_result_t ts_bear_start(ts_bear9704_t *ctx)
         return TS_ERR_BUSY;
     if (ctx->port.boot_ready(ctx->port.user)) return TS_ERR_BUSY;
     ctx->mo_pending = ctx->mt_pending = ctx->mt_available = false;
+    ctx->mo_context = false;
     ctx->rx_len = ctx->tx_len = ctx->tx_pos = 0;
     ctx->rx_discard = false;
     ctx->port.uart_enable(ctx->port.user, false);
@@ -194,6 +199,7 @@ ts_result_t ts_bear_send(ts_bear9704_t *ctx, uint16_t topic,
     if (topic < TS_MIN_TOPIC_ID || length > TS_MAX_PAYLOAD) return TS_ERR_CAPACITY;
 
     memcpy(ctx->mo, data, length);
+    ctx->mo_context = false;
     crc = ts_crc16(ctx->mo, length);
     ctx->mo[length] = (uint8_t)(crc >> 8);
     ctx->mo[length + 1u] = (uint8_t)(crc & 0xffu);
@@ -380,8 +386,30 @@ static void shutdown_error(ts_bear9704_t *ctx, ts_result_t error)
     }
 }
 
-/* A simStatus notification requires no response; other frames are not yet
- * supported in shutdown, and must not be silently treated as a clean stop. */
+static void shutdown_frame(ts_bear9704_t *ctx, const ts_jspr_frame_t *frame)
+{
+    if (frame->code == TS_JSPR_UNSOLICITED &&
+        !strcmp(frame->target, "simStatus")) return;
+    if (frame->code == TS_JSPR_UNSOLICITED &&
+        !strcmp(frame->target, "messageOriginateSegment") && ctx->mo_context) {
+        ts_result_t result = ctx->down_segment_reply ? TS_ERR_BUSY :
+                             ts_mo_reply_segment(ctx, frame);
+        if (result == TS_OK) ctx->down_segment_reply = true;
+        else shutdown_error(ctx, result);
+    } else if (!strcmp(frame->target, "messageOriginateSegment") &&
+               ctx->down_segment_reply && frame->code == TS_JSPR_OK &&
+               !ts_tx_busy(ctx)) {
+        uint32_t topic, id;
+        if (ts_json_u32(frame->json, "topic_id", &topic) &&
+            ts_json_u32(frame->json, "message_id", &id) &&
+            topic == ctx->topic && id == ctx->message_id)
+            ctx->down_segment_reply = false;
+        else shutdown_error(ctx, TS_ERR_PROTOCOL);
+    } else shutdown_error(ctx, TS_ERR_UNSUPPORTED);
+}
+
+/* Only explicitly supported notifications and retained-context requests are
+ * handled here; shutdown never initiates a new application transaction. */
 static void drain_shutdown(ts_bear9704_t *ctx)
 {
     unsigned i;
@@ -401,9 +429,7 @@ static void drain_shutdown(ts_bear9704_t *ctx)
             ctx->rx[ctx->rx_len] = '\0';
             if (!ts_jspr_parse(ctx->rx, &frame))
                 shutdown_error(ctx, TS_ERR_PROTOCOL);
-            else if (frame.code != TS_JSPR_UNSOLICITED ||
-                     strcmp(frame.target, "simStatus"))
-                shutdown_error(ctx, TS_ERR_UNSUPPORTED);
+            else shutdown_frame(ctx, &frame);
             ctx->rx_len = 0;
         } else if (byte != 0 && ctx->rx_len + 1u < sizeof(ctx->rx)) {
             ctx->rx[ctx->rx_len++] = (char)byte;
@@ -486,6 +512,15 @@ void ts_bear_poll(ts_bear9704_t *ctx)
     if (ctx->down_wait) {
         wait_for_power_down(ctx);
         if (ctx->down_wait) {
+            if (ts_tx_busy(ctx)) {
+                int16_t n = ctx->port.serial_write(ctx->port.user,
+                    (const uint8_t *)ctx->tx + ctx->tx_pos,
+                    (size_t)(ctx->tx_len - ctx->tx_pos));
+                if (n < 0 || (uint16_t)n > ctx->tx_len - ctx->tx_pos) {
+                    shutdown_error(ctx, TS_ERR_IO);
+                    ctx->tx_len = ctx->tx_pos = 0;
+                } else ctx->tx_pos = (uint16_t)(ctx->tx_pos + (uint16_t)n);
+            }
             drain_shutdown(ctx);
             wait_for_power_down(ctx);
         }

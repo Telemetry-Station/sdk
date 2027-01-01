@@ -56,8 +56,73 @@ int main(int argc,char **argv) {
   sim_run(&bear,&modem,2);CHECK(!sim_saw(&modem,TS_EVENT_ERROR));
   CHECK(!sim_saw(&modem,TS_EVENT_STOPPED));CHECK(ts_bear_start(&bear)==TS_ERR_BUSY);
   modem.booted=false;sim_run(&bear,&modem,2);CHECK(!uart && sim_saw(&modem,TS_EVENT_STOPPED));
+  {
+   uint8_t payload=42;
+   CHECK(!ready());CHECK(ts_bear_send(&bear,1234,&payload,1)==TS_OK);
+   sim_run(&bear,&modem,3000);CHECK(ts_bear_is_ready(&bear) && bear.mo_context);
+   sim_override(&modem,"PUT messageOriginateSegment","200 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r");
+   modem.event_count=0;modem.hold_booted=true;
+   CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+   modem.sent_log[0]='\0';
+   {
+    char request[160];
+    snprintf(request,sizeof request,"299 messageOriginateSegment {\"topic_id\":1234,\"message_id\":%u,\"segment_start\":0,\"segment_length\":1}\r",bear.message_id);
+    sim_queue(&modem,request);sim_run(&bear,&modem,100);
+   }
+   CHECK(strstr(modem.sent_log,"PUT messageOriginateSegment"));
+   CHECK(strstr(modem.sent_log,"\"data\":\"Kg==\""));
+   CHECK(!sim_saw(&modem,TS_EVENT_ERROR));
+   CHECK(!sim_saw(&modem,TS_EVENT_MO_DELIVERED));
+   CHECK(!bear.down_segment_reply && uart && !enable);
+   modem.booted=false;sim_run(&bear,&modem,1);
+   CHECK(sim_saw(&modem,TS_EVENT_STOPPED) && !uart);
+  }
+  {
+   unsigned variant;
+   for(variant=0;variant<14;variant++) {
+    uint8_t payload=42;char request[160];
+    CHECK(!ready());CHECK(ts_bear_send(&bear,1234,&payload,1)==TS_OK);
+    sim_run(&bear,&modem,3000);CHECK(ts_bear_is_ready(&bear));
+    sim_override(&modem,"PUT messageOriginateSegment",
+       variant==3 ? "200 messageOriginateSegment {\"topic_id\":1234,\"message_id\":10}\r" :
+       variant==4 ? "200 messageOriginateSegment {\"topic_id\":1235,\"message_id\":9}\r" :
+       variant==5 ? "200 messageOriginateSegment {}\r" :
+       variant==12 ? "200 messageOriginateSegment {\"topic_id\":1234}\r" :
+       variant==13 ? "400 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r" :
+       variant>=7 ? "" :
+                    "200 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r");
+    modem.event_count=0;modem.hold_booted=true;
+    CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+    snprintf(request,sizeof request,"299 messageOriginateSegment {\"topic_id\":1234,\"message_id\":%u,\"segment_start\":0,\"segment_length\":%u}\r",
+             variant==1?10u:9u,variant==0?100u:1u);
+    if(variant==2)modem.write_error=1;
+    if(variant==6)modem.write_error=2;
+    sim_queue(&modem,request);
+    if(variant==9)sim_queue(&modem,request);
+    sim_run(&bear,&modem,variant==8||variant==11?2:100);
+    if(variant==10||variant==11) {
+     CHECK(bear.down_segment_reply);
+     if(variant==10)sim_queue(&modem,request);
+     sim_queue(&modem,"200 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r");
+     sim_run(&bear,&modem,2);
+    }
+    if(variant==8)CHECK(bear.tx_len>bear.tx_pos);
+    else if(variant==7)CHECK(bear.down_segment_reply);
+    else CHECK(sim_saw(&modem,TS_EVENT_ERROR));
+    CHECK(!sim_saw(&modem,TS_EVENT_MO_DELIVERED) && uart && !enable);
+    modem.booted=false;sim_run(&bear,&modem,1);
+    CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+   }
+  }
  } else if(!strcmp(name,"shutdown_unhandled")) {
-  char log[sizeof modem.sent_log];CHECK(!ready());modem.hold_booted=true;
+  char log[sizeof modem.sent_log];
+  CHECK(!ready());modem.hold_booted=true;
+  CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
+  sim_queue(&modem,"299 unknownNotification {}\r");sim_run(&bear,&modem,2);
+  CHECK(modem.last_detail==TS_ERR_UNSUPPORTED && uart && !enable);
+  modem.booted=false;sim_run(&bear,&modem,1);
+  CHECK(ts_bear_state(&bear)==TS_FAULT && !sim_saw(&modem,TS_EVENT_STOPPED));
+  CHECK(!ready());modem.hold_booted=true;
   CHECK(ts_bear_shutdown(&bear)==TS_OK);sim_run(&bear,&modem,100);
   CHECK(uart && !enable && modem.booted);strcpy(log,modem.sent_log);
   sim_queue(&modem,"299 messageOriginateSegment {\"topic_id\":1234,\"message_id\":9}\r");

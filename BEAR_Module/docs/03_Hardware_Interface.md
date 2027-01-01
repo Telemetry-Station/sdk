@@ -84,7 +84,7 @@ sequenceDiagram
 4. Set module-facing pins to high impedance or low.
 5. On normal completion, wait for `TS_EVENT_STOPPED` before removing VIN. A timeout or error is not completion.
 
-The SDK services shutdown-time input while BOOTED is high but does not answer shutdown requests. Hardware behavior and any required shutdown-time exchanges must be verified before modem operation. See [firmware fault handling](07_Firmware_Interface.md#driver-states) for the timeout and input-error behavior.
+The SDK services shutdown-time input while BOOTED is high and answers only a limited message-data request for a message the modem has already accepted. Hardware behavior and any required shutdown-time exchanges must be verified before modem operation. See [firmware fault handling](07_Firmware_Interface.md#driver-states) for the timeout and input-error behavior.
 
 ### Rules
 

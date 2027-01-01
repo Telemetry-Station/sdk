@@ -10,7 +10,7 @@ Telemetry Station SDK follows [semantic versioning](https://semver.org). Before 
 
 ### Shutdown safety
 - Keep UART enabled and poll it after ENABLE falls until BOOTED falls; retain polling after timeout and refuse restart until shutdown observation completes.
-- Recognize unsolicited `simStatus` during shutdown without responding; fail closed on unsupported requests or damaged frames. Shutdown-request responses and modem qualification remain outstanding.
+- Recognize unsolicited `simStatus` during shutdown without responding and answer verified segment requests from retained accepted-message context. Fail closed on unsupported requests, invalid ranges or damaged frames; complete protocol and modem qualification remain outstanding.
 - Add optional software-TX cancellation to the platform interface and implement it for F169. Rebuild all objects and zero-initialize platform structs.
 
 ### Hardware readiness

@@ -97,6 +97,7 @@ struct ts_bear9704 {
     uint16_t message_id;
     uint8_t request_reference;
     bool mo_pending;
+    bool mo_context;
     bool mt_pending;
     bool mt_available;
     uint16_t mo_length;
@@ -114,6 +115,7 @@ struct ts_bear9704 {
     bool down_wait;
     bool down_io_reported;
     bool down_timeout_reported;
+    bool down_segment_reply;
     char tx[TS_LINE_CAP];
     char rx[TS_LINE_CAP];
     uint8_t mo[TS_MAX_PAYLOAD + 2u]; /* Payload followed by its CRC16. */
